@@ -1088,6 +1088,8 @@ div[style*="max-width:640px"][style*="box-shadow"], .ruta-hoja{
           canvas.width = ancho;
           canvas.height = alto;
           const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, ancho, alto);
           ctx.drawImage(img, 0, 0, ancho, alto);
           canvas.toBlob((blob) => {
             if (!blob) { reject(new Error('No se pudo comprimir la imagen.')); return; }
@@ -1614,7 +1616,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
 
   function extraerDriveEmbed(url){
     if (!url) return null;
-    const match = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+    const match = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/) || url.match(/drive\.google\.com\/(?:open|uc)\?(?:[^#\s]*&)?id=([a-zA-Z0-9_-]+)/);
     return match ? `https://drive.google.com/file/d/${match[1]}/preview` : null;
   }
 
@@ -2668,7 +2670,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
         } else {
           const span = document.createElement('span');
           span.style.cssText = 'white-space:pre-wrap; text-align:justify; display:block;';
-          span.textContent = bloque.contenido;
+          span.innerHTML = textoBloqueAHtml(bloque.contenido);
           contenidoWrap.appendChild(span);
         }
 
@@ -2882,7 +2884,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
           span.innerHTML = construirVisorDeVideo(bloque.contenido) || '<span style="color:var(--danger);">No se pudo reconocer este enlace. Revísalo.</span>';
         } else {
           span.style.cssText = 'white-space:pre-wrap; text-align:justify; display:block;';
-          span.textContent = bloque.contenido;
+          span.innerHTML = textoBloqueAHtml(bloque.contenido);
         }
         contenidoWrap.appendChild(etiqueta);
         contenidoWrap.appendChild(span);
@@ -3118,7 +3120,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
       contenidoBody.style.background = 'var(--paper-card)';
       contenidoBody.style.border = '1px solid var(--line)';
       contenidoBody.style.boxShadow = '0 4px 14px rgba(22,35,61,0.05)';
-      contenidoBody.innerHTML = `<div style="white-space:pre-wrap; text-align:justify;">${item.bloque.contenido}</div>`;
+      contenidoBody.innerHTML = `<div style="white-space:pre-wrap; text-align:justify;">${textoBloqueAHtml(item.bloque.contenido)}</div>`;
       contenidoSiguienteBtn.style.display = 'inline-block';
       contenidoSiguienteBtn.textContent = contenidoIndex === contenidoFlat.length - 1 ? 'Finalizar ✓' : 'Siguiente →';
     }
@@ -4666,23 +4668,788 @@ RESPUESTA: C
     });
   }
 
-  // ---------- Importar un curso escrito desde un documento ----------
+  // ---------- Importar un curso desde un documento (Word, PDF, texto) ----------
+  // <<IMPORT-PURO-INICIO>>
+  // Idea general: cualquier archivo se convierte primero en un TEXTO ordenado con palabras clave
+  // (MÓDULO 1:, TEMA 1:, SUBTEMA 1:, IMAGEN:, VIDEO:, etc.). Ese texto se puede ver y corregir
+  // en pantalla, y luego se convierte en módulos, temas, subtemas y bloques en el mismo orden.
   const importBorradores = {};
+  const importImagenes = {};   // "img-0001" -> { blob, nombre, url, vista }  (imágenes sacadas del documento)
+  let importContadorImg = 0;
 
-  const IMPORT_PLANTILLA = `# Todo lo que escribas antes del primer MÓDULO se ignora (puedes dejar notas aquí).
+  function nuevoTokenImagen(blob, nombre){
+    importContadorImg++;
+    const token = 'img-' + String(importContadorImg).padStart(4, '0');
+    importImagenes[token] = { blob, nombre: nombre || (token + '.jpg'), url: null, vista: null };
+    return token;
+  }
+
+  function base64ABlob(b64, tipo){
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: tipo || 'application/octet-stream' });
+  }
+
+  function esUrlSola(t){ return /^https?:\/\/\S+$/i.test(String(t || '').trim()); }
+  function esEnlaceVideo(url){ return !!(extraerYoutubeId(url) || extraerDriveEmbed(url)); }
+  function esEnlaceImagen(url){
+    return /\.(jpe?g|png|gif|webp|bmp|svg)(\?\S*)?$/i.test(url) || /^https?:\/\/i\.ibb\.co\//i.test(url);
+  }
+  function normalizarClave(t){
+    return String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+  }
+
+  // ----- Reconocer las palabras clave (títulos, preguntas, imágenes, videos) -----
+  const RE_MARCA = /^(pregunta\s+(?:del\s+)?(?:m[oó]dulo|tema)|m[oó]dulo|tema|subtema|reflexi[oó]n|actividad|imagen|foto|v[ií]deo)\s*(\d+(?:\.\d+)*)?\s*[:：]\s*(.*)$/i;
+  const RE_MARCA_NUM = /^(m[oó]dulo|tema|subtema)\s+(\d+(?:\.\d+)*)\s*(?:[.\-–—)]\s*(.+))?$/i;
+
+  function limpiarLineaMarca(linea){
+    let l = String(linea).replace(/\*\*|__/g, '').trim();
+    // "## MÓDULO 1: x" o "- TEMA 1: x" (formatos de otras herramientas) también se aceptan
+    const sinAdorno = l.replace(/^(?:#{1,6}\s*|[-•*]\s+)/, '');
+    if (/^(?:m[oó]dulo|tema|subtema|pregunta|reflexi[oó]n|actividad)\b/i.test(sinAdorno)) l = sinAdorno;
+    return l.trim();
+  }
+
+  function detectarMarca(linea){
+    const l = limpiarLineaMarca(linea);
+    if (!l || l.length > 600) return null;
+    let m = l.match(RE_MARCA);
+    if (m) {
+      let tipo = normalizarClave(m[1]);
+      if (tipo === 'foto') tipo = 'imagen';
+      if (tipo === 'video') tipo = 'video';
+      return { tipo, valor: (m[3] || '').trim() };
+    }
+    if (l.length <= 140) {
+      m = l.match(RE_MARCA_NUM);
+      if (m) return { tipo: normalizarClave(m[1]), valor: (m[3] || '').trim() };
+    }
+    return null;
+  }
+
+  // ----- Repartir el texto en bloques (pantallas) -----
+  function repartirParrafos(texto){
+    const limpio = String(texto).replace(/^[ \t]*-{3,}[ \t]*$/gm, '\n\n---\n\n');
+    let trozos = limpio.split(/\n\s*\n/).map(t => t.trim()).filter(Boolean);
+    if (trozos.length === 1 && trozos[0].includes('\n') && !/^\s*(?:[•\-*·]|\d+[.)])\s+/m.test(trozos[0])) {
+      trozos = trozos[0].split('\n').map(t => t.trim()).filter(Boolean);
+    }
+    return trozos;
+  }
+
+  function agruparParrafos(parrafos, maxChars){
+    if (!maxChars) return parrafos.slice();
+    const salida = [];
+    let actual = '';
+    parrafos.forEach(p => {
+      if (!actual) { actual = p; return; }
+      if ((actual.length + p.length + 2) > maxChars) { salida.push(actual); actual = p; }
+      else actual += '\n\n' + p;
+    });
+    if (actual) salida.push(actual);
+    return salida;
+  }
+
+  function analizarDocumentoCurso(texto, opciones){
+    const maxChars = (opciones && opciones.maxChars !== undefined) ? opciones.maxChars : 1100;
+    const lineas = String(texto || '').replace(/\r\n?/g, '\n').split('\n');
+    const modulos = [];
+    const avisos = [];
+    let mod = null, tema = null, sub = null;
+    let destino = null; // dónde se está acumulando texto: {tipo, ref}
+    let buffer = [];
+    let mediosAntesDelModulo = 0;
+    let pendientes = 0;
+
+    const contexto = () => {
+      const partes = [];
+      if (mod) partes.push('Módulo ' + modulos.length);
+      if (mod && tema) partes.push('Tema ' + mod.temas.length);
+      if (tema && sub) partes.push('Subtema ' + tema.subtemas.length);
+      return partes.length ? partes.join(' › ') : 'el inicio';
+    };
+
+    function agregarTexto(ref, texto){
+      let acumulado = [];
+      const cerrar = () => {
+        if (!acumulado.length) return;
+        agruparParrafos(acumulado, maxChars).forEach(t => ref.bloques.push({ tipo: 'texto', contenido: t }));
+        acumulado = [];
+      };
+      repartirParrafos(texto).forEach(p => {
+        const unico = p.trim();
+        if (unico === '---') { cerrar(); return; }
+        if (esUrlSola(unico)) {
+          if (esEnlaceVideo(unico)) { cerrar(); ref.bloques.push({ tipo: 'video', contenido: unico }); return; }
+          if (esEnlaceImagen(unico)) { cerrar(); ref.bloques.push({ tipo: 'imagen', contenido: unico }); return; }
+        }
+        acumulado.push(p);
+      });
+      cerrar();
+    }
+
+    function vaciar(){
+      const t = buffer.join('\n').trim();
+      buffer = [];
+      if (!destino || !t) return;
+      if (destino.tipo === 'pregunta') {
+        const r = parsearBloquePregunta(t);
+        if (r.error) avisos.push(`Una pregunta ("${t.slice(0, 40)}…") se ignoró: ${r.error}.`);
+        else destino.ref.preguntas.push(r.pregunta);
+        return;
+      }
+      if (destino.tipo === 'reflexion' || destino.tipo === 'actividad') {
+        destino.ref.enunciado = (destino.ref.enunciado ? destino.ref.enunciado + '\n\n' : '') + t;
+        return;
+      }
+      agregarTexto(destino.ref, t);
+    }
+
+    function agregarMedio(tipo, valorCrudo){
+      const ref = (destino && destino.tipo === 'bloques') ? destino.ref : (sub || tema || mod);
+      if (!ref) { mediosAntesDelModulo++; return; }
+      if (!destino || destino.tipo !== 'bloques') destino = { tipo: 'bloques', ref };
+      const v = String(valorCrudo || '').trim().replace(/^\[\s*|\s*\]$/g, '').trim();
+      const enSitio = contexto();
+      if (tipo === 'imagen') {
+        const token = v.toLowerCase();
+        if (/^img-\d+$/.test(token)) {
+          if (importImagenes[token]) ref.bloques.push({ tipo: 'imagen', contenido: token });
+          else { avisos.push(`Una imagen de ${enSitio} ya no está en memoria (se cerró o recargó la página). Vuelve a subir el documento.`); }
+        } else if (esUrlSola(v)) {
+          ref.bloques.push({ tipo: 'imagen', contenido: v });
+        } else {
+          pendientes++;
+          avisos.push(`Imagen sin enlace en ${enSitio}${v ? ` («${v.slice(0, 70)}»)` : ''}: no se cargó. Agrégala después con "➕ Insertar aquí".`);
+        }
+      } else {
+        if (esUrlSola(v) && esEnlaceVideo(v)) {
+          ref.bloques.push({ tipo: 'video', contenido: v });
+        } else if (esUrlSola(v)) {
+          ref.bloques.push({ tipo: 'texto', contenido: '🎬 Video: ' + v });
+          avisos.push(`El video de ${enSitio} no es de YouTube ni de Google Drive, así que se cargó solo como enlace de texto.`);
+        } else {
+          pendientes++;
+          avisos.push(`Video sin enlace en ${enSitio}${v ? ` («${v.slice(0, 70)}»)` : ''}: no se cargó. Sube el video a Google Drive o YouTube y agrégalo después con "➕ Insertar aquí".`);
+        }
+      }
+    }
+
+    lineas.forEach((linea, i) => {
+      const mk = detectarMarca(linea);
+      if (!mk) { buffer.push(linea); return; }
+      vaciar();
+      const tipo = mk.tipo;
+      const valor = mk.valor;
+      if (tipo === 'imagen' || tipo === 'video') {
+        agregarMedio(tipo, valor);
+      } else if (tipo.startsWith('pregunta')) {
+        const paraModulo = tipo.includes('modulo');
+        const duenio = paraModulo ? mod : tema;
+        if (!duenio) { avisos.push(`Línea ${i + 1}: PREGUNTA ${paraModulo ? 'MÓDULO' : 'TEMA'} sin ${paraModulo ? 'MÓDULO' : 'TEMA'} previo; se ignoró.`); destino = null; return; }
+        destino = { tipo: 'pregunta', ref: duenio };
+        if (valor) buffer.push(valor);
+      } else if (tipo === 'modulo') {
+        if (!valor) avisos.push(`Línea ${i + 1}: el MÓDULO no tiene nombre.`);
+        mod = { nombre: valor || 'Módulo sin nombre', bloques: [], preguntas: [], temas: [] };
+        modulos.push(mod); tema = null; sub = null;
+        destino = { tipo: 'bloques', ref: mod };
+      } else if (tipo === 'tema') {
+        if (!mod) { avisos.push(`Línea ${i + 1}: hay un TEMA antes de cualquier MÓDULO; se ignoró.`); destino = null; return; }
+        tema = { nombre: valor || 'Tema sin nombre', bloques: [], preguntas: [], actividad: { enunciado: '' }, subtemas: [] };
+        mod.temas.push(tema); sub = null;
+        destino = { tipo: 'bloques', ref: tema };
+      } else if (tipo === 'subtema') {
+        if (!tema) { avisos.push(`Línea ${i + 1}: hay un SUBTEMA antes de cualquier TEMA; se ignoró.`); destino = null; return; }
+        sub = { nombre: valor || 'Subtema sin nombre', bloques: [], reflexion: { enunciado: '' } };
+        tema.subtemas.push(sub);
+        destino = { tipo: 'bloques', ref: sub };
+      } else if (tipo.startsWith('reflexion')) {
+        if (!sub) { avisos.push(`Línea ${i + 1}: REFLEXIÓN fuera de un SUBTEMA; se ignoró.`); destino = null; return; }
+        destino = { tipo: 'reflexion', ref: sub.reflexion };
+        if (valor) buffer.push(valor);
+      } else if (tipo === 'actividad') {
+        if (!tema) { avisos.push(`Línea ${i + 1}: ACTIVIDAD fuera de un TEMA; se ignoró.`); destino = null; return; }
+        destino = { tipo: 'actividad', ref: tema.actividad };
+        if (valor) buffer.push(valor);
+      }
+    });
+    vaciar();
+
+    if (mediosAntesDelModulo) avisos.unshift(`Se ignoraron ${mediosAntesDelModulo} imagen(es) o video(s) que estaban antes del primer MÓDULO (por ejemplo, una portada).`);
+
+    const resumen = { modulos: modulos.length, temas: 0, subtemas: 0, textos: 0, imagenes: 0, videos: 0, reflexiones: 0, actividades: 0, preguntas: 0, pendientes };
+    const contar = (ref) => ref.bloques.forEach(b => {
+      if (b.tipo === 'imagen') resumen.imagenes++;
+      else if (b.tipo === 'video') resumen.videos++;
+      else resumen.textos++;
+    });
+    modulos.forEach(mo => {
+      contar(mo);
+      resumen.preguntas += mo.preguntas.length;
+      mo.temas.forEach(te => {
+        resumen.temas++;
+        contar(te);
+        resumen.preguntas += te.preguntas.length;
+        if (te.actividad.enunciado) resumen.actividades++;
+        te.subtemas.forEach(su => {
+          resumen.subtemas++;
+          contar(su);
+          if (su.reflexion.enunciado) resumen.reflexiones++;
+        });
+      });
+    });
+    return { modulos, resumen, avisos };
+  }
+
+  // ----- Convertir HTML (de Word o de una página) en texto con palabras clave -----
+  function htmlACursoTexto(html, avisosExternos){
+    const avisos = avisosExternos || [];
+    const notas = [];
+    const dom = new DOMParser().parseFromString(/<html[\s>]/i.test(html) ? html : ('<!DOCTYPE html><html><body>' + html + '</body></html>'), 'text/html');
+    dom.querySelectorAll('script,style,noscript,head,svg').forEach(n => n.remove());
+    const items = [];
+
+    function agregarTextoParte(partes, v){
+      const ult = partes[partes.length - 1];
+      if (ult && ult.k === 't') ult.v += v; else partes.push({ k: 't', v });
+    }
+
+    function recorrerInline(nodo, partes){
+      nodo.childNodes.forEach(h => {
+        if (h.nodeType === 3) { agregarTextoParte(partes, h.nodeValue.replace(/\s+/g, ' ')); return; }
+        if (h.nodeType !== 1) return;
+        const tag = h.tagName;
+        if (tag === 'BR') { agregarTextoParte(partes, '\n'); return; }
+        if (tag === 'IMG') {
+          const src = h.getAttribute('src') || '';
+          if (importImagenes[src]) partes.push({ k: 'img', v: src });
+          else if (/^https?:\/\//i.test(src)) partes.push({ k: 'img', v: src });
+          else if (src) avisos.push('Se omitió una imagen del documento que no se pudo leer (formato no compatible).');
+          return;
+        }
+        if (tag === 'STRONG' || tag === 'B') {
+          const sub = [];
+          recorrerInline(h, sub);
+          if (sub.every(p => p.k === 't')) {
+            const txt = sub.map(p => p.v).join('');
+            const m = txt.match(/^(\s*)([\s\S]*?)(\s*)$/);
+            agregarTextoParte(partes, m[2] ? (m[1] + '**' + m[2] + '**' + m[3]) : txt);
+          } else sub.forEach(p => partes.push(p));
+          return;
+        }
+        if (tag === 'A') {
+          const href = (h.getAttribute('href') || '').trim();
+          const txt = h.textContent.replace(/\s+/g, ' ');
+          if (/^https?:\/\//i.test(href) && esEnlaceVideo(href)) { partes.push({ k: 'video', v: href, texto: txt.trim() }); return; }
+          if (/^https?:\/\//i.test(href) && txt.trim() && txt.trim() !== href) agregarTextoParte(partes, txt + ' (' + href + ')');
+          else agregarTextoParte(partes, txt || href);
+          return;
+        }
+        recorrerInline(h, partes);
+      });
+    }
+
+    function emitirParrafo(partes){
+      let acum = '';
+      const videosDespues = [];
+      const otroTexto = partes.filter(p => p.k === 't').map(p => p.v).join('').trim();
+      const cerrar = () => {
+        const t = acum.replace(/[ \t]*\n[ \t]*/g, '\n').replace(/[ \t]{2,}/g, ' ').trim();
+        if (t) items.push({ t: 'p', texto: t });
+        acum = '';
+      };
+      partes.forEach(p => {
+        if (p.k === 't') acum += p.v;
+        else if (p.k === 'img') { cerrar(); items.push({ t: 'img', valor: p.v }); }
+        else if (p.k === 'video') {
+          if (otroTexto) { acum += p.texto || ''; videosDespues.push(p.v); }
+          else { cerrar(); items.push({ t: 'video', valor: p.v }); }
+        }
+      });
+      cerrar();
+      videosDespues.forEach(v => items.push({ t: 'video', valor: v }));
+    }
+
+    function medioAItem(p){ return p.k === 'img' ? { t: 'img', valor: p.v } : { t: 'video', valor: p.v }; }
+
+    function listaAItems(lista){
+      const lineas = [];
+      const extra = [];
+      const rec = (ul, nivel) => {
+        let n = 0;
+        Array.from(ul.children).forEach(li => {
+          if (li.tagName !== 'LI') return;
+          n++;
+          const clon = li.cloneNode(true);
+          clon.querySelectorAll('ul,ol').forEach(x => x.remove());
+          const partes = [];
+          recorrerInline(clon, partes);
+          const txt = partes.filter(p => p.k === 't' || p.k === 'video').map(p => p.k === 't' ? p.v : p.texto).join('').replace(/\s+/g, ' ').trim();
+          partes.filter(p => p.k === 'img' || p.k === 'video').forEach(p => extra.push(medioAItem(p)));
+          if (txt) lineas.push('  '.repeat(nivel) + (ul.tagName === 'OL' ? n + '. ' : '• ') + txt);
+          Array.from(li.children).filter(x => x.tagName === 'UL' || x.tagName === 'OL').forEach(s => rec(s, nivel + 1));
+        });
+      };
+      rec(lista, 0);
+      if (lineas.length) items.push({ t: 'p', texto: lineas.join('\n') });
+      extra.forEach(x => items.push(x));
+    }
+
+    function tablaAItems(tabla){
+      const filas = [];
+      const extra = [];
+      tabla.querySelectorAll('tr').forEach(tr => {
+        const celdas = Array.from(tr.children).filter(c => /^T[DH]$/.test(c.tagName)).map(c => c.textContent.replace(/\s+/g, ' ').trim());
+        if (celdas.some(Boolean)) filas.push(celdas.join(' | '));
+        tr.querySelectorAll('img').forEach(im => { const s = im.getAttribute('src') || ''; if (importImagenes[s] || /^https?:\/\//i.test(s)) extra.push({ t: 'img', valor: s }); });
+      });
+      if (filas.length) items.push({ t: 'p', texto: filas.join('\n') });
+      extra.forEach(x => items.push(x));
+    }
+
+    function recorrerBloque(nodo){
+      nodo.childNodes.forEach(h => {
+        if (h.nodeType === 3) {
+          if (h.nodeValue.trim()) { const partes = []; agregarTextoParte(partes, h.nodeValue.replace(/\s+/g, ' ')); emitirParrafo(partes); }
+          return;
+        }
+        if (h.nodeType !== 1) return;
+        const tag = h.tagName;
+        if (/^H[1-6]$/.test(tag)) {
+          const partes = [];
+          recorrerInline(h, partes);
+          const txt = h.textContent.replace(/\s+/g, ' ').trim();
+          if (txt) items.push({ t: 'h', n: Number(tag[1]), texto: txt });
+          partes.filter(p => p.k === 'img' || p.k === 'video').forEach(p => items.push(medioAItem(p)));
+        } else if (tag === 'P') {
+          const partes = [];
+          recorrerInline(h, partes);
+          emitirParrafo(partes);
+        } else if (tag === 'UL' || tag === 'OL') {
+          listaAItems(h);
+        } else if (tag === 'TABLE') {
+          tablaAItems(h);
+        } else if (/^(IMG|A|STRONG|B|EM|I|U|SPAN|BR|FONT|SMALL|MARK)$/.test(tag)) {
+          const partes = [];
+          recorrerInline({ childNodes: [h] }, partes);
+          emitirParrafo(partes);
+        } else {
+          recorrerBloque(h);
+        }
+      });
+    }
+    recorrerBloque(dom.body);
+
+    const hayMarcas = items.some(it => (it.t === 'p' || it.t === 'h') && String(it.texto).split('\n').some(l => {
+      const m = detectarMarca(l);
+      return m && (m.tipo === 'modulo' || m.tipo === 'tema' || m.tipo === 'subtema');
+    }));
+    const niveles = Array.from(new Set(items.filter(it => it.t === 'h').map(it => it.n))).sort((a, b) => a - b);
+    const nombresNivel = ['MÓDULO', 'TEMA', 'SUBTEMA'];
+    const contadores = [0, 0, 0];
+
+    if (!hayMarcas && niveles.length) {
+      notas.push('Se usaron los títulos del documento: ' + niveles.slice(0, 3).map((n, i) => `Título ${n} = ${nombresNivel[i].charAt(0) + nombresNivel[i].slice(1).toLowerCase()}`).join(', ') + '.');
+      if (niveles.length > 3) notas.push('Los títulos más pequeños se dejaron como texto en negrita.');
+    } else if (hayMarcas) {
+      notas.push('Se reconocieron las palabras clave MÓDULO / TEMA / SUBTEMA del documento.');
+    } else {
+      notas.push('No se encontraron títulos. Usa estilos de título de Word (Título 1, 2, 3) o escribe MÓDULO 1: …, TEMA 1: …, SUBTEMA 1: …');
+    }
+
+    const salida = [];
+    items.forEach(it => {
+      if (it.t === 'p') salida.push(it.texto);
+      else if (it.t === 'img') salida.push('IMAGEN: ' + it.valor);
+      else if (it.t === 'video') salida.push('VIDEO: ' + it.valor);
+      else if (it.t === 'h') {
+        if (hayMarcas) {
+          salida.push(detectarMarca(it.texto) ? it.texto : '**' + it.texto + '**');
+        } else {
+          const idx = niveles.indexOf(it.n);
+          if (idx >= 0 && idx < 3) {
+            contadores[idx]++;
+            for (let k = idx + 1; k < 3; k++) contadores[k] = 0;
+            salida.push(`${nombresNivel[idx]} ${contadores[idx]}: ${it.texto}`);
+          } else salida.push('**' + it.texto + '**');
+        }
+      }
+    });
+    return { texto: salida.join('\n\n'), notas, avisos };
+  }
+
+  // ----- Word (.docx) -----
+  function cargarScriptExterno(url){
+    return new Promise((resolve, reject) => {
+      const sc = document.createElement('script');
+      sc.src = url;
+      sc.onload = () => resolve();
+      sc.onerror = () => reject(new Error('No se pudo cargar ' + url));
+      document.head.appendChild(sc);
+    });
+  }
+
+  function cargarMammoth(){
+    if (window.mammoth) return Promise.resolve(window.mammoth);
+    return cargarScriptExterno('https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js')
+      .then(() => { if (!window.mammoth) throw new Error('mammoth'); return window.mammoth; });
+  }
+
+  async function leerDocx(f){
+    const mammoth = await cargarMammoth();
+    const avisos = [];
+    const res = await mammoth.convertToHtml({ arrayBuffer: await f.arrayBuffer() }, {
+      convertImage: mammoth.images.imgElement(async (image) => {
+        const tipo = String(image.contentType || '').toLowerCase();
+        if (!/^image\/(png|jpe?g|gif|bmp|webp)$/.test(tipo)) {
+          avisos.push('Se omitió una imagen en formato ' + (tipo || 'desconocido') + ' (por ejemplo un gráfico de Word). Pégala como imagen PNG o JPG y vuelve a intentar.');
+          return { src: '' };
+        }
+        const b64 = await image.read('base64');
+        return { src: nuevoTokenImagen(base64ABlob(b64, tipo), 'imagen.' + (tipo.split('/')[1] || 'jpg').replace('jpeg', 'jpg')) };
+      })
+    });
+    return htmlACursoTexto(res.value, avisos);
+  }
+
+  // ----- PDF -----
+  const PDFJS_VERSION = '3.11.174';
+  let pdfjsPromesa = null;
+  function cargarPdfJs(){
+    if (window.pdfjsLib && window.pdfjsLib.__listo) return Promise.resolve(window.pdfjsLib);
+    if (!pdfjsPromesa) {
+      pdfjsPromesa = (async () => {
+        const base = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_VERSION}/`;
+        await cargarScriptExterno(base + 'pdf.min.js');
+        const lib = window.pdfjsLib;
+        if (!lib) throw new Error('pdfjs');
+        // El "worker" (ayudante de lectura) se descarga y se entrega como archivo propio para que el navegador no lo bloquee.
+        const r = await fetch(base + 'pdf.worker.min.js');
+        if (!r.ok) throw new Error('pdfjs-worker');
+        lib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([await r.text()], { type: 'text/javascript' }));
+        lib.__listo = true;
+        return lib;
+      })().catch(e => { pdfjsPromesa = null; throw e; });
+    }
+    return pdfjsPromesa;
+  }
+
+  function imagenPdfACanvas(o){
+    if (!o) return null;
+    const canvas = document.createElement('canvas');
+    if (o.bitmap) {
+      canvas.width = o.bitmap.width; canvas.height = o.bitmap.height;
+      const c = canvas.getContext('2d');
+      c.fillStyle = '#fff'; c.fillRect(0, 0, canvas.width, canvas.height);
+      c.drawImage(o.bitmap, 0, 0);
+      return canvas;
+    }
+    if (!o.data || !o.width || !o.height) return null;
+    const w = o.width, h = o.height, data = o.data;
+    const rgba = new Uint8ClampedArray(w * h * 4);
+    if (o.kind === 3) {
+      rgba.set(data.subarray(0, w * h * 4));
+    } else if (o.kind === 2) {
+      for (let i = 0, j = 0; i < w * h; i++) { rgba[j++] = data[i * 3]; rgba[j++] = data[i * 3 + 1]; rgba[j++] = data[i * 3 + 2]; rgba[j++] = 255; }
+    } else if (o.kind === 1) {
+      const fila = (w + 7) >> 3;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const v = ((data[y * fila + (x >> 3)] >> (7 - (x & 7))) & 1) ? 255 : 0;
+        const j = (y * w + x) * 4;
+        rgba[j] = rgba[j + 1] = rgba[j + 2] = v; rgba[j + 3] = 255;
+      }
+    } else return null;
+    canvas.width = w; canvas.height = h;
+    const c = canvas.getContext('2d');
+    c.fillStyle = '#fff'; c.fillRect(0, 0, w, h);
+    const tmp = document.createElement('canvas');
+    tmp.width = w; tmp.height = h;
+    tmp.getContext('2d').putImageData(new ImageData(rgba, w, h), 0, 0);
+    c.drawImage(tmp, 0, 0);
+    return canvas;
+  }
+
+  function huellaImagenPdf(o){
+    const d = o && (o.data || null);
+    let h = (o.width * 31 + o.height) | 0;
+    if (d) { const paso = Math.max(1, Math.floor(d.length / 600)); for (let i = 0; i < d.length; i += paso) h = (h * 31 + d[i]) | 0; h = (h * 31 + d.length) | 0; }
+    return o.width + 'x' + o.height + ':' + h;
+  }
+
+  const RE_LINEA_ESTRUCTURA = {
+    opcion: /^[A-Da-d]\s*[)\.\-]\s+\S/,
+    respuesta: /^respuesta(?:\s+correcta)?\s*[:：]/i,
+    lista: /^(?:[•·●▪◦\-–]|\d{1,2}[.)])\s+\S/
+  };
+  function clasificarLineaPdf(texto){
+    if (detectarMarca(texto)) return 'marca';
+    if (RE_LINEA_ESTRUCTURA.respuesta.test(texto)) return 'respuesta';
+    if (RE_LINEA_ESTRUCTURA.opcion.test(texto)) return 'opcion';
+    if (RE_LINEA_ESTRUCTURA.lista.test(texto)) return 'lista';
+    return '';
+  }
+
+  async function extraerPaginaPdf(pdfjs, pdf, n){
+    const page = await pdf.getPage(n);
+    const vp = page.getViewport({ scale: 1 });
+    const tc = await page.getTextContent();
+    const piezas = tc.items
+      .filter(it => typeof it.str === 'string' && it.str.length)
+      .map(it => ({ str: it.str, x: it.transform[4], y: it.transform[5], w: it.width || 0, h: Math.abs(it.height) || Math.hypot(it.transform[2], it.transform[3]) || 10 }))
+      .sort((a, b) => b.y - a.y);
+    const filas = [];
+    piezas.forEach(p => {
+      const fila = filas.find(f => Math.abs(f.y - p.y) <= 0.45 * Math.max(f.h, p.h));
+      if (fila) { fila.piezas.push(p); fila.h = Math.max(fila.h, p.h); }
+      else filas.push({ y: p.y, h: p.h, piezas: [p] });
+    });
+    filas.sort((a, b) => b.y - a.y);
+    const lineas = [];
+    filas.forEach(f => {
+      f.piezas.sort((a, b) => a.x - b.x);
+      let txt = '';
+      let fin = null;
+      f.piezas.forEach(p => {
+        if (fin !== null && (p.x - fin) > 0.18 * f.h && !/\s$/.test(txt) && !/^\s/.test(p.str)) txt += ' ';
+        txt += p.str;
+        fin = p.x + p.w;
+      });
+      const texto = txt.replace(/\s+/g, ' ').trim();
+      if (texto) lineas.push({ y: f.y, h: f.h, x: f.piezas[0].x, xFin: fin, texto });
+    });
+
+    // Imágenes: se sigue la posición de cada una en la página
+    const OPS = pdfjs.OPS;
+    const imagenes = [];
+    try {
+      const ops = await page.getOperatorList();
+      let ctm = [1, 0, 0, 1, 0, 0];
+      const pila = [];
+      for (let i = 0; i < ops.fnArray.length; i++) {
+        const fn = ops.fnArray[i], args = ops.argsArray[i];
+        if (fn === OPS.save) pila.push(ctm.slice());
+        else if (fn === OPS.restore) { if (pila.length) ctm = pila.pop(); }
+        else if (fn === OPS.transform) ctm = pdfjs.Util.transform(ctm, args);
+        else if (fn === OPS.paintFormXObjectBegin) { pila.push(ctm.slice()); if (args && args[0]) ctm = pdfjs.Util.transform(ctm, args[0]); }
+        else if (fn === OPS.paintFormXObjectEnd) { if (pila.length) ctm = pila.pop(); }
+        else if (fn === OPS.paintImageXObject || fn === OPS.paintInlineImageXObject || fn === OPS.paintJpegXObject) {
+          const [a, b, c, d, e, f] = ctm;
+          const ys = [f, f + b, f + d, f + b + d];
+          const ancho = Math.hypot(a, b), alto = Math.hypot(c, d);
+          if (ancho < 40 || alto < 40) continue;
+          if (ancho * alto > 0.85 * vp.width * vp.height) continue; // fondos de página
+          imagenes.push({ id: fn === OPS.paintInlineImageXObject ? null : args[0], datos: fn === OPS.paintInlineImageXObject ? args[0] : null, y: Math.max(...ys), ancho, alto });
+        }
+      }
+      for (const im of imagenes) {
+        if (im.datos) { im.obj = im.datos; continue; }
+        im.obj = await new Promise((resolve) => {
+          const t = setTimeout(() => resolve(null), 4000);
+          // Las imágenes que se repiten en varias páginas (logos) pdf.js las guarda aparte ("g_...")
+          const almacen = (typeof im.id === 'string' && im.id.indexOf('g_') === 0) ? page.commonObjs : page.objs;
+          try { almacen.get(im.id, (o) => { clearTimeout(t); resolve(o); }); } catch (e) { clearTimeout(t); resolve(null); }
+        });
+      }
+    } catch (e) { /* si algo falla con las imágenes, se sigue con el texto */ }
+    return { n, alto: vp.height, ancho: vp.width, lineas, imagenes };
+  }
+
+  async function leerPdf(f){
+    const pdfjs = await cargarPdfJs();
+    const pdf = await pdfjs.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
+    const paginas = [];
+    for (let n = 1; n <= pdf.numPages; n++) paginas.push(await extraerPaginaPdf(pdfjs, pdf, n));
+    const total = paginas.length;
+    const avisos = [];
+    const notas = [];
+
+    // 1) Quitar encabezados, pies de página y números de página repetidos
+    const conteo = {};
+    const normal = (t) => t.replace(/\d+/g, '#').toLowerCase();
+    paginas.forEach(p => p.lineas.forEach(l => {
+      const rel = l.y / p.alto;
+      l.margen = rel > 0.92 || rel < 0.08;
+      if (l.margen) { const k = normal(l.texto); conteo[k] = (conteo[k] || new Set()).add(p.n); }
+    }));
+    paginas.forEach(p => {
+      p.lineas = p.lineas.filter(l => {
+        if (!l.margen) return true;
+        if (/^\s*(?:p[aá]g(?:ina)?\.?\s*)?\d+(?:\s*(?:de|\/)\s*\d+)?\s*$/i.test(l.texto)) return false;
+        const veces = conteo[normal(l.texto)];
+        return !(total >= 3 && veces && veces.size >= Math.max(2, Math.ceil(total * 0.5)));
+      });
+    });
+
+    // 2) Imágenes: pasar a archivos, descartando logos que se repiten en muchas páginas
+    const apariciones = {};
+    paginas.forEach(p => p.imagenes.forEach(im => {
+      if (!im.obj) return;
+      im.huella = huellaImagenPdf(im.obj);
+      (apariciones[im.huella] = apariciones[im.huella] || new Set()).add(p.n);
+    }));
+    let totalImgs = 0;
+    for (const p of paginas) {
+      p.elementos = [];
+      for (const im of p.imagenes) {
+        if (!im.obj || !im.huella) continue;
+        if (total >= 3 && apariciones[im.huella].size >= Math.max(3, Math.ceil(total * 0.5))) continue;
+        if (totalImgs >= 300) break;
+        const canvas = imagenPdfACanvas(im.obj);
+        if (!canvas) continue;
+        const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.9));
+        if (!blob) continue;
+        totalImgs++;
+        p.elementos.push({ y: im.y, tipo: 'img', valor: nuevoTokenImagen(blob, 'imagen-pdf.jpg') });
+      }
+    }
+
+    // 2b) ¿El PDF no tiene texto? (escaneado)
+    const caracteres = paginas.reduce((s, p) => s + p.lineas.reduce((t, l) => t + l.texto.length, 0), 0);
+    if (caracteres < 40) {
+      notas.push('Este PDF parece ser una imagen escaneada (no tiene texto que se pueda seleccionar).');
+      avisos.push('No se pudo leer texto de este PDF. Súbelo a Google Drive, ábrelo con "Documentos de Google" (convierte el escaneo en texto) y descárgalo como Word (.docx).');
+    }
+
+    // 3) Si el PDF no trae palabras clave, deducir títulos por el tamaño de la letra
+    const todasLineas = paginas.flatMap(p => p.lineas);
+    const hayMarcas = todasLineas.some(l => { const m = detectarMarca(l.texto); return m && ['modulo', 'tema', 'subtema'].includes(m.tipo); });
+    let nivelesTam = [];
+    if (!hayMarcas && caracteres >= 40) {
+      const porTam = {};
+      todasLineas.forEach(l => { const k = Math.round(l.h * 2) / 2; porTam[k] = (porTam[k] || 0) + l.texto.length; });
+      const cuerpo = Number(Object.keys(porTam).sort((a, b) => porTam[b] - porTam[a])[0]);
+      const grandes = Array.from(new Set(todasLineas.filter(l => l.h >= cuerpo * 1.2 && l.texto.length <= 110 && !/[.!?]$/.test(l.texto)).map(l => Math.round(l.h * 2) / 2))).sort((a, b) => b - a);
+      nivelesTam = grandes.slice(0, 3);
+      if (nivelesTam.length) notas.push('El PDF no tenía palabras clave: se dedujeron módulos, temas y subtemas por el tamaño de la letra de los títulos. Revísalo.');
+      else notas.push('El PDF no tiene títulos que se puedan reconocer. Conviene pasarlo por la IA con las instrucciones de la plantilla.');
+    } else if (hayMarcas) {
+      notas.push('Se reconocieron las palabras clave MÓDULO / TEMA / SUBTEMA del PDF.');
+    }
+    const nombresNivel = ['MÓDULO', 'TEMA', 'SUBTEMA'];
+    const contadores = [0, 0, 0];
+
+    // 4) Armar párrafos por página y mezclar con las imágenes según su altura
+    const elementos = [];
+    paginas.forEach(p => {
+      const lineas = p.lineas;
+      const sep = [];
+      for (let i = 1; i < lineas.length; i++) { const g = lineas[i - 1].y - lineas[i].y; if (g > 0 && g < 3.2 * lineas[i].h) sep.push(g); }
+      sep.sort((a, b) => a - b);
+      const interlineado = sep.length ? sep[Math.floor(sep.length / 2)] : 14;
+      const anchoMax = lineas.reduce((m, l) => Math.max(m, l.xFin - l.x), 0);
+      const parrafos = [];
+      let actual = null;
+      lineas.forEach((l, i) => {
+        const prev = lineas[i - 1];
+        const clase = clasificarLineaPdf(l.texto);
+        const esTitulo = nivelesTam.length && nivelesTam.includes(Math.round(l.h * 2) / 2) && l.texto.length <= 110 && !/[.!?]$/.test(l.texto);
+        const gap = prev ? prev.y - l.y : 0;
+        const nuevo = !actual || !!clase || esTitulo || actual.cerrado || gap > interlineado * 1.5 || (actual.titulo);
+        if (nuevo) { actual = { y: l.y, lineas: [l.texto], clase, titulo: !!esTitulo, nivelTam: esTitulo ? Math.round(l.h * 2) / 2 : 0, pagina: p.n }; parrafos.push(actual); }
+        else actual.lineas.push(l.texto);
+        const corta = (l.xFin - l.x) < anchoMax * 0.85;
+        if ((clase === 'marca' && corta) || clase === 'respuesta' || (esTitulo)) actual.cerrado = true;
+      });
+      parrafos.forEach(pa => {
+        let t = '';
+        pa.lineas.forEach(s => { t = !t ? s : (/[-‐]$/.test(t) && /^[a-záéíóúñü]/.test(s) ? t.slice(0, -1) + s : t + ' ' + s); });
+        elementos.push({ y: pa.y, tipo: 'p', clase: pa.clase, titulo: pa.titulo, nivelTam: pa.nivelTam, texto: t, pagina: pa.pagina });
+      });
+      p.elementos.forEach(e => elementos.push(Object.assign({ pagina: p.n }, e)));
+    });
+    // el orden final: por página y, dentro de cada una, de arriba hacia abajo
+    elementos.sort((a, b) => (a.pagina - b.pagina) || (b.y - a.y));
+
+    // 5) Unir párrafos que continúan en la página siguiente
+    const unidos = [];
+    elementos.forEach(e => {
+      const prev = unidos[unidos.length - 1];
+      if (prev && prev.tipo === 'p' && e.tipo === 'p' && !prev.clase && !e.clase && !prev.titulo && !e.titulo && prev.pagina !== e.pagina
+          && !/[.!?:;…”")]$/.test(prev.texto) && /^[a-záéíóúñü]/.test(e.texto)) {
+        prev.texto += ' ' + e.texto;
+      } else unidos.push(Object.assign({}, e));
+    });
+
+    const salida = [];
+    unidos.forEach((e, i) => {
+      let t;
+      if (e.tipo === 'img') t = 'IMAGEN: ' + e.valor;
+      else if (e.titulo && !hayMarcas) {
+        const idx = nivelesTam.indexOf(e.nivelTam);
+        contadores[idx]++;
+        for (let k = idx + 1; k < 3; k++) contadores[k] = 0;
+        t = `${nombresNivel[idx]} ${contadores[idx]}: ${e.texto}`;
+      } else t = e.texto;
+      const prev = unidos[i - 1];
+      const pegado = prev && prev.tipo === 'p' && e.tipo === 'p' && (e.clase === 'opcion' || e.clase === 'lista') && (prev.clase === e.clase || (e.clase === 'opcion' && (prev.clase === 'marca')));
+      salida.push((i === 0 ? '' : (pegado ? '\n' : '\n\n')) + t);
+    });
+    notas.push(`PDF de ${total} página(s) con ${totalImgs} imagen(es). Si tu PDF tiene columnas o tablas, revisa que el orden sea el correcto.`);
+    return { texto: salida.join(''), notas, avisos };
+  }
+
+  // ----- Texto plano, HTML y selección según el tipo de archivo -----
+  function errorAmigable(msg){ const e = new Error(msg); e.amigable = true; return e; }
+
+  async function leerArchivoParaCurso(f){
+    const nombre = f.name || 'documento';
+    const ext = (nombre.split('.').pop() || '').toLowerCase();
+    if (ext === 'docx') return leerDocx(f);
+    if (ext === 'pdf') return leerPdf(f);
+    if (ext === 'doc') throw errorAmigable('Este es un Word antiguo (.doc). Ábrelo en Word y usa "Guardar como" → "Documento de Word (.docx)"; luego súbelo.');
+    if (ext === 'html' || ext === 'htm') {
+      const r = htmlACursoTexto(await f.text(), []);
+      return r;
+    }
+    if (['txt', 'md', 'text', 'csv'].includes(ext) || /^text\//.test(f.type || '')) {
+      let t = await f.text();
+      if (t.includes('�')) { try { t = new TextDecoder('windows-1252').decode(await f.arrayBuffer()); } catch (e) {} }
+      return { texto: t.replace(/^﻿/, ''), notas: [], avisos: [] };
+    }
+    throw errorAmigable('Este tipo de archivo no se puede leer (' + (ext || 'sin extensión') + '). Usa Word (.docx), PDF o texto (.txt).');
+  }
+
+  function textoBloqueAHtml(texto){
+    let h = escaparHtmlImp(texto);
+    h = h.replace(/\*\*([^*\n](?:[^*]*?[^*\n])?)\*\*/g, '<strong>$1</strong>');
+    h = h.replace(/https?:\/\/(?:(?!&(?:lt|gt|quot);)[^\s<])+/g, (m) => {
+      const fin = (m.match(/[.,;:!?)\]]+$/) || [''])[0];
+      const url = fin ? m.slice(0, -fin.length) : m;
+      return `<a href="${url}" target="_blank" rel="noopener noreferrer" style="color:var(--teal); word-break:break-all;">${url}</a>${fin}`;
+    });
+    return h;
+  }
+  // <<IMPORT-PURO-FIN>>
+
+  // ----- Plantilla y texto para la IA -----
+  const IMPORT_PLANTILLA = `# PLANTILLA DE CURSO · AULA VIRTUAL IMASEVI
+# Todo lo que escribas antes del primer MÓDULO se ignora: puedes dejar notas como estas.
+# Borra los ejemplos y escribe tu curso. Cada palabra clave va en MAYÚSCULAS, con su número y dos puntos.
+# Si subes esta plantilla tal cual, se cargará un módulo de prueba (las líneas PENDIENTE no se cargan).
 
 MÓDULO 1: Nombre del primer módulo
-Texto de información del módulo (opcional). Cada párrafo, separado por una línea en blanco, se guarda como un bloque de texto.
-
-Este es otro párrafo de información del módulo.
+Texto de información del módulo (opcional). Es lo primero que lee el estudiante al entrar al módulo.
 
 TEMA 1: Nombre del primer tema
-Texto de información del tema (opcional). Aparece justo después del nombre del tema.
+Texto de información del tema (opcional).
 
 SUBTEMA 1: Nombre del primer subtema
-Primer párrafo del contenido que leerá el estudiante.
+Primer párrafo del contenido. Escribe con frases claras y párrafos de 3 a 6 líneas.
 
-Segundo párrafo del contenido del subtema.
+Segundo párrafo del contenido. Los párrafos seguidos se agrupan en una misma pantalla.
+
+IMAGEN: PENDIENTE - descripción de la imagen que irá en este lugar
+
+Párrafo que aparece después de la imagen. Todo se muestra en el mismo orden en que está escrito.
+
+VIDEO: PENDIENTE - aquí va el enlace de YouTube o de Google Drive
+
+---
+
+La línea de arriba (tres guiones) hace que este texto empiece en una pantalla nueva.
 
 REFLEXIÓN: ¿Cuál fue la idea más importante de este subtema y cómo la aplicarías en tu trabajo diario?
 
@@ -4693,7 +5460,7 @@ REFLEXIÓN: Pregunta de reflexión del segundo subtema.
 
 ACTIVIDAD: Elabora un resumen de una página sobre lo visto en este tema y súbelo a Google Drive, o escríbelo aquí mismo.
 
-PREGUNTA TEMA: Pregunta de retroalimentación del tema (practica, no lleva nota).
+PREGUNTA TEMA: Pregunta de práctica del tema (no lleva nota).
 A) Primera opción
 B) Segunda opción
 C) Tercera opción
@@ -4724,116 +5491,91 @@ SUBTEMA 1: Primer subtema
 Contenido del subtema.
 `;
 
-  function analizarDocumentoCurso(texto){
-    const lineas = String(texto || '').replace(/\r\n?/g, '\n').split('\n');
-    const reMarca = /^\s*(pregunta\s+(?:del\s+)?(?:m[oó]dulo|tema)|m[oó]dulo|tema|subtema|reflexi[oó]n|actividad)\s*[\d.]*\s*[:：]\s*(.*)$/i;
-    const modulos = [];
-    const avisos = [];
-    let mod = null, tema = null, sub = null;
-    let destino = null; // dónde se está acumulando texto: {tipo, ref}
-    let buffer = [];
+  const IMPORT_INSTRUCCIONES_IA = `INSTRUCCIONES PARA LA IA: ORGANIZAR UN CURSO PARA EL AULA VIRTUAL IMASEVI
 
-    function vaciar(){
-      if (!destino) { buffer = []; return; }
-      const texto = buffer.join('\n').trim();
-      buffer = [];
-      if (!texto) return;
-      if (destino.tipo === 'pregunta') {
-        const r = parsearBloquePregunta(texto);
-        if (r.error) avisos.push(`Una pregunta ("${texto.slice(0, 40)}…") se ignoró: ${r.error}.`);
-        else destino.ref.preguntas.push(r.pregunta);
-        return;
+Actúa como diseñador instruccional. Al final de este mensaje voy a pegarte el material de un curso (apuntes, manual, texto desordenado, temario). Tu trabajo es ORGANIZARLO y devolverlo en el formato exacto de la PLANTILLA que aparece más abajo, porque una plataforma lo leerá de forma automática. Si el formato no se respeta, la carga falla.
+
+REGLAS DE FORMATO (obligatorias)
+1. Devuelve SOLO el curso ya organizado, dentro de UN único bloque de código (texto plano), sin saludos ni explicaciones antes o después.
+2. Jerarquía: MÓDULO > TEMA > SUBTEMA. Cada título va en su propia línea, así: "MÓDULO 1: Nombre", "TEMA 1: Nombre", "SUBTEMA 1: Nombre". La palabra clave va en MAYÚSCULAS, seguida del número y dos puntos. La numeración de TEMA se reinicia en cada módulo, y la de SUBTEMA en cada tema.
+3. El texto que va debajo de un título es su contenido. Separa los párrafos con una línea en blanco. Párrafos de 3 a 6 líneas, con lenguaje claro y directo. Cada SUBTEMA debe tener entre 2 y 6 párrafos.
+4. No uses asteriscos, almohadillas (#), negritas, tablas ni emojis: solo texto plano. Si necesitas una lista, escribe cada elemento en una línea que empiece con "- ".
+5. Conserva TODA la información importante del material (cifras, normas, definiciones, ejemplos). Puedes ordenar, corregir la redacción y quitar repeticiones, pero NO inventes datos ni agregues contenido que no esté en el material.
+6. REFLEXIÓN: al final de cada subtema escribe una línea "REFLEXIÓN: ..." con una pregunta abierta que haga pensar al estudiante (solo una por subtema).
+7. ACTIVIDAD: al final de cada tema (después de sus subtemas) escribe "ACTIVIDAD: ..." con una consigna práctica (solo una por tema).
+8. PREGUNTA TEMA: son preguntas de práctica, sin nota. Escribe de 3 a 5 por tema, después de la ACTIVIDAD.
+9. PREGUNTA MÓDULO: son las preguntas del examen del módulo (con nota). Escribe de 10 a 20 por módulo, al final del módulo, después del último tema.
+10. Preguntas de opción múltiple: una línea "PREGUNTA TEMA: enunciado" (o "PREGUNTA MÓDULO: enunciado"), luego exactamente 4 opciones, cada una en su línea ("A) ...", "B) ...", "C) ...", "D) ..."), y al final "RESPUESTA: B" (la letra correcta). Reparte las respuestas correctas entre A, B, C y D. Para verdadero o falso: la línea de la pregunta y luego "RESPUESTA: Verdadero" o "RESPUESTA: Falso", sin opciones.
+11. Las preguntas deben basarse únicamente en el material que te di.
+12. IMÁGENES: tú no puedes ver las imágenes del material. Donde el material tenga una imagen, escribe en una línea aparte: "IMAGEN: PENDIENTE - descripción breve". Si yo te doy el enlace de una imagen, escribe "IMAGEN: enlace".
+13. VIDEOS: donde deba ir un video escribe en una línea aparte: "VIDEO: enlace" (solo de YouTube o de Google Drive). Si no te di enlace, escribe "VIDEO: PENDIENTE - descripción breve".
+14. Haz preguntas solo si el material es tan escaso que no alcanza para armar ni un módulo; en cualquier otro caso, entrega el curso directamente.
+
+PLANTILLA (imítala exactamente; las líneas que empiezan con # son notas y no las repitas):
+
+` + IMPORT_PLANTILLA + `
+
+MATERIAL DEL CURSO (aquí empieza; pega el material debajo de esta línea):
+`;
+
+  // ----- Subir las imágenes del documento y guardar el curso -----
+  async function subirImagenesPendientes(modulos, onProgreso){
+    const tokens = [];
+    const vistos = new Set();
+    const visitar = (ref) => ref.bloques.forEach(b => {
+      if (b.tipo === 'imagen' && /^img-\d+$/.test(b.contenido) && importImagenes[b.contenido] && !vistos.has(b.contenido)) { vistos.add(b.contenido); tokens.push(b.contenido); }
+    });
+    modulos.forEach(mo => { visitar(mo); mo.temas.forEach(te => { visitar(te); te.subtemas.forEach(visitar); }); });
+    const cola = tokens.filter(t => !importImagenes[t].url);
+    let hechas = tokens.length - cola.length;
+    const fallidas = new Set();
+    async function trabajador(){
+      while (cola.length) {
+        const t = cola.shift();
+        const img = importImagenes[t];
+        for (let intento = 0; intento < 2 && !img.url; intento++) {
+          try {
+            const archivo = new File([img.blob], img.nombre || (t + '.jpg'), { type: img.blob.type || 'image/jpeg' });
+            img.url = await subirImagenACloudinary(archivo);
+          } catch (e) { /* se reintenta una vez */ }
+        }
+        if (!img.url) fallidas.add(t);
+        hechas++;
+        if (onProgreso) onProgreso(hechas, tokens.length);
       }
-      if (destino.tipo === 'reflexion' || destino.tipo === 'actividad') {
-        destino.ref.enunciado = (destino.ref.enunciado ? destino.ref.enunciado + '\n\n' : '') + texto;
-        return;
-      }
-      let trozos = texto.split(/\n\s*\n/).map(t => t.trim()).filter(Boolean);
-      if (trozos.length === 1 && trozos[0].includes('\n')) {
-        trozos = trozos[0].split('\n').map(t => t.trim()).filter(Boolean);
-      }
-      destino.ref.bloques.push(...trozos);
     }
-
-    lineas.forEach((linea, i) => {
-      const m = linea.match(reMarca);
-      if (!m) { buffer.push(linea); return; }
-      vaciar();
-      const tipo = m[1].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
-      const valor = m[2].trim();
-      if (tipo.startsWith('pregunta')) {
-        const paraModulo = tipo.includes('modulo');
-        const duenio = paraModulo ? mod : tema;
-        if (!duenio) { avisos.push(`Línea ${i + 1}: PREGUNTA ${paraModulo ? 'MÓDULO' : 'TEMA'} sin ${paraModulo ? 'MÓDULO' : 'TEMA'} previo; se ignoró.`); destino = null; return; }
-        destino = { tipo: 'pregunta', ref: duenio };
-        if (valor) buffer.push(valor);
-      } else if (tipo === 'modulo') {
-        if (!valor) { avisos.push(`Línea ${i + 1}: el MÓDULO no tiene nombre.`); }
-        mod = { nombre: valor || 'Módulo sin nombre', bloques: [], preguntas: [], temas: [] };
-        modulos.push(mod); tema = null; sub = null;
-        destino = { tipo: 'bloques', ref: mod };
-      } else if (tipo === 'tema') {
-        if (!mod) { avisos.push(`Línea ${i + 1}: hay un TEMA antes de cualquier MÓDULO; se ignoró.`); destino = null; return; }
-        tema = { nombre: valor || 'Tema sin nombre', bloques: [], preguntas: [], actividad: { enunciado: '' }, subtemas: [] };
-        mod.temas.push(tema); sub = null;
-        destino = { tipo: 'bloques', ref: tema };
-      } else if (tipo === 'subtema') {
-        if (!tema) { avisos.push(`Línea ${i + 1}: hay un SUBTEMA antes de cualquier TEMA; se ignoró.`); destino = null; return; }
-        sub = { nombre: valor || 'Subtema sin nombre', bloques: [], reflexion: { enunciado: '' } };
-        tema.subtemas.push(sub);
-        destino = { tipo: 'bloques', ref: sub };
-      } else if (tipo === 'reflexion') {
-        if (!sub) { avisos.push(`Línea ${i + 1}: REFLEXIÓN fuera de un SUBTEMA; se ignoró.`); destino = null; return; }
-        destino = { tipo: 'reflexion', ref: sub.reflexion };
-        if (valor) buffer.push(valor);
-      } else if (tipo === 'actividad') {
-        if (!tema) { avisos.push(`Línea ${i + 1}: ACTIVIDAD fuera de un TEMA; se ignoró.`); destino = null; return; }
-        destino = { tipo: 'actividad', ref: tema.actividad };
-        if (valor) buffer.push(valor);
-      }
-    });
-    vaciar();
-
-    const resumen = { modulos: modulos.length, temas: 0, subtemas: 0, bloques: 0, reflexiones: 0, actividades: 0, preguntas: 0 };
-    modulos.forEach(mo => {
-      resumen.bloques += mo.bloques.length;
-      resumen.preguntas += mo.preguntas.length;
-      mo.temas.forEach(te => {
-        resumen.temas++;
-        resumen.bloques += te.bloques.length;
-        resumen.preguntas += te.preguntas.length;
-        if (te.actividad.enunciado) resumen.actividades++;
-        te.subtemas.forEach(su => {
-          resumen.subtemas++;
-          resumen.bloques += su.bloques.length;
-          if (su.reflexion.enunciado) resumen.reflexiones++;
-        });
-      });
-    });
-    return { modulos, resumen, avisos };
+    await Promise.all([trabajador(), trabajador(), trabajador()]);
+    return { total: tokens.length, fallidas, tokens };
   }
 
-  async function guardarDocumentoCurso(cursoId, modulos, onProgreso){
-    // Se agrega después de lo que el curso ya tenga, sin tocar nada existente.
+  async function guardarDocumentoCurso(cursoId, modulos, onProgreso, onImagenes){
+    // 1) Primero se suben las imágenes. Si alguna falla, no se guarda nada (así no queda un curso a medias).
+    const subida = await subirImagenesPendientes(modulos, onImagenes);
+    if (subida.fallidas.size) { const e = new Error('imagenes'); e.fallidas = subida.fallidas.size; throw e; }
+
+    // 2) Se agrega después de lo que el curso ya tenga, sin tocar nada existente.
     const modulosExistentes = (await getDocs(query(collection(db, 'modulos'), where('cursoId', '==', cursoId)))).size;
     const operaciones = [];
     const ahora = () => serverTimestamp();
+    const datosBloque = (b, campo, padreId, orden) => ({
+      [campo]: padreId,
+      tipo: b.tipo,
+      contenido: (b.tipo === 'imagen' && /^img-\d+$/.test(b.contenido)) ? importImagenes[b.contenido].url : b.contenido,
+      orden,
+      creado: ahora()
+    });
 
     modulos.forEach((mo, mi) => {
       const moRef = doc(collection(db, 'modulos'));
       operaciones.push([moRef, { cursoId, nombre: mo.nombre, orden: modulosExistentes + mi, creado: ahora() }]);
-      mo.bloques.forEach((texto, bi) => {
-        operaciones.push([doc(collection(db, 'bloques')), { moduloId: moRef.id, tipo: 'texto', contenido: texto, orden: bi, creado: ahora() }]);
-      });
+      mo.bloques.forEach((b, bi) => operaciones.push([doc(collection(db, 'bloques')), datosBloque(b, 'moduloId', moRef.id, bi)]));
       mo.preguntas.forEach(pg => {
         operaciones.push([doc(collection(db, 'preguntas')), { nivel: 'modulo', nivelId: moRef.id, cursoId, ...pg, creado: ahora() }]);
       });
       mo.temas.forEach((te, ti) => {
         const teRef = doc(collection(db, 'temas'));
         operaciones.push([teRef, { moduloId: moRef.id, cursoId, nombre: te.nombre, orden: ti, creado: ahora() }]);
-        te.bloques.forEach((texto, bi) => {
-          operaciones.push([doc(collection(db, 'bloques')), { temaId: teRef.id, tipo: 'texto', contenido: texto, orden: bi, creado: ahora() }]);
-        });
+        te.bloques.forEach((b, bi) => operaciones.push([doc(collection(db, 'bloques')), datosBloque(b, 'temaId', teRef.id, bi)]));
         te.preguntas.forEach(pg => {
           operaciones.push([doc(collection(db, 'preguntas')), { nivel: 'tema', nivelId: teRef.id, cursoId, ...pg, creado: ahora() }]);
         });
@@ -4843,9 +5585,7 @@ Contenido del subtema.
         te.subtemas.forEach((su, si) => {
           const suRef = doc(collection(db, 'subtemas'));
           operaciones.push([suRef, { temaId: teRef.id, moduloId: moRef.id, cursoId, nombre: su.nombre, orden: si, creado: ahora() }]);
-          su.bloques.forEach((texto, bi) => {
-            operaciones.push([doc(collection(db, 'bloques')), { subtemaId: suRef.id, tipo: 'texto', contenido: texto, orden: bi, creado: ahora() }]);
-          });
+          su.bloques.forEach((b, bi) => operaciones.push([doc(collection(db, 'bloques')), datosBloque(b, 'subtemaId', suRef.id, bi)]));
           if (su.reflexion.enunciado) {
             operaciones.push([doc(db, 'actividades', `subtema_${suRef.id}`), { nivel: 'subtema', nivelId: suRef.id, cursoId, enunciado: su.reflexion.enunciado, actualizado: ahora() }]);
           }
@@ -4860,132 +5600,260 @@ Contenido del subtema.
       await lote.commit();
       if (onProgreso) onProgreso(Math.min(i + TAM, operaciones.length), operaciones.length);
     }
+    // Liberar la memoria de las imágenes ya subidas
+    subida.tokens.forEach(t => { const im = importImagenes[t]; if (im && im.vista) { try { URL.revokeObjectURL(im.vista); } catch (e) {} } delete importImagenes[t]; });
     return operaciones.length;
   }
 
-  function cargarMammoth(){
-    if (window.mammoth) return Promise.resolve(window.mammoth);
-    return new Promise((resolve, reject) => {
-      const sc = document.createElement('script');
-      sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js';
-      sc.onload = () => window.mammoth ? resolve(window.mammoth) : reject(new Error('mammoth'));
-      sc.onerror = () => reject(new Error('mammoth'));
-      document.head.appendChild(sc);
-    });
+  function urlVistaImagen(token){
+    const im = importImagenes[token];
+    if (!im) return '';
+    if (!im.vista) im.vista = URL.createObjectURL(im.blob);
+    return im.vista;
+  }
+
+  function vistaPreviaBloques(ref){
+    return ref.bloques.map(b => {
+      if (b.tipo === 'imagen') {
+        const src = /^img-\d+$/.test(b.contenido) ? urlVistaImagen(b.contenido) : b.contenido;
+        return `<div style="margin:3px 0;">🖼️ Imagen <img src="${escaparHtmlImp(src)}" alt="" style="height:44px; border-radius:8px; vertical-align:middle; margin-left:6px; border:1px solid var(--line);"></div>`;
+      }
+      if (b.tipo === 'video') return `<div style="margin:3px 0;">🎬 Video <span style="color:#8493ab;">${escaparHtmlImp(b.contenido.slice(0, 60))}</span></div>`;
+      const plano = b.contenido.replace(/\*\*/g, '').replace(/\s+/g, ' ');
+      return `<div style="margin:3px 0;">📄 ${escaparHtmlImp(plano.slice(0, 80))}${plano.length > 80 ? '…' : ''}</div>`;
+    }).join('');
+  }
+
+  function vistaPreviaEstructura(modulos){
+    const resumenBloques = (ref) => {
+      const t = ref.bloques.filter(b => b.tipo === 'texto').length, i = ref.bloques.filter(b => b.tipo === 'imagen').length, v = ref.bloques.filter(b => b.tipo === 'video').length;
+      return [t ? `${t} texto(s)` : '', i ? `${i} imagen(es)` : '', v ? `${v} video(s)` : ''].filter(Boolean).join(' · ');
+    };
+    return modulos.map((mo, i) => `
+      <details style="margin-top:8px; background:#fff; border:1px solid var(--line); border-radius:14px; padding:8px 12px;">
+        <summary style="cursor:pointer; font-weight:700;">Módulo ${i + 1}: ${escaparHtmlImp(mo.nombre)} <span style="font-weight:500; color:#8493ab; font-size:11.5px;">(${mo.temas.length} temas${mo.preguntas.length ? ' · ' + mo.preguntas.length + ' preguntas de examen' : ''})</span></summary>
+        <div style="margin:6px 0 0 6px; font-size:12px;">
+          ${mo.bloques.length ? `<div style="color:#8493ab;">Información del módulo: ${resumenBloques(mo)}</div>` : ''}
+          ${mo.temas.map((te, j) => `
+            <details style="margin-top:6px;">
+              <summary style="cursor:pointer; font-weight:600;">Tema ${j + 1}: ${escaparHtmlImp(te.nombre)} <span style="font-weight:500; color:#8493ab;">(${te.subtemas.length} subtemas${te.preguntas.length ? ' · ' + te.preguntas.length + ' preguntas' : ''}${te.actividad.enunciado ? ' · actividad' : ''})</span></summary>
+              <div style="margin:4px 0 0 10px;">
+                ${te.bloques.length ? vistaPreviaBloques(te) : ''}
+                ${te.subtemas.map((su, k) => `
+                  <details style="margin-top:4px;">
+                    <summary style="cursor:pointer;">Subtema ${k + 1}: ${escaparHtmlImp(su.nombre)} <span style="color:#8493ab;">(${resumenBloques(su) || 'sin contenido'}${su.reflexion.enunciado ? ' · reflexión' : ''})</span></summary>
+                    <div style="margin:4px 0 4px 12px; color:var(--ink-soft);">${vistaPreviaBloques(su) || '<span style="color:#8493ab;">Sin contenido.</span>'}</div>
+                  </details>`).join('')}
+              </div>
+            </details>`).join('')}
+        </div>
+      </details>`).join('');
+  }
+
+  async function copiarTextoPortapapeles(t){
+    try { await navigator.clipboard.writeText(t); return true; } catch (e) { /* se prueba otro método */ }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = t; ta.style.cssText = 'position:fixed; opacity:0; top:0; left:0;';
+      document.body.appendChild(ta); ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch (e) { return false; }
+  }
+
+  function descargarTextoComoArchivo(nombre, contenido){
+    const blob = new Blob([contenido], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = nombre;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
   function construirPanelImportar(panel, cursoId){
+    panel.style.textAlign = 'left';
+    const estiloBtn = 'padding:8px 14px; border:1.5px solid var(--line); border-radius:999px; background:#fff; color:var(--ink); font-size:12.5px; font-weight:700; cursor:pointer;';
     panel.innerHTML = `
-      <p style="font-size:12.5px; color:var(--ink-soft); margin:0 0 8px 0; line-height:1.5;">
-        Aquí puedes cargar todo lo <strong>escrito</strong> de un curso de una sola vez: módulos, temas, subtemas, textos, preguntas de reflexión y actividades de aprendizaje.
-        Se <strong>agrega</strong> al curso elegido, sin borrar nada de lo que ya tenga. Imágenes, videos y exámenes se cargan después, uno por uno.
+      <p style="font-size:13px; color:var(--ink-soft); margin:0 0 10px 0; line-height:1.55;">
+        Carga un curso completo en pocos minutos: <strong>sube tu documento</strong> (Word, PDF o texto) y la plataforma lo ordena en módulos, temas y subtemas.
+        Las <strong>imágenes</strong> y los <strong>videos</strong> quedan en el mismo orden en que aparecen en el documento. Todo se <strong>agrega</strong> al curso, sin borrar nada de lo que ya tenga.
       </p>
-      <div style="font-size:12px; color:var(--ink-soft); background:#fff; border:1px solid var(--line); border-radius:8px; padding:10px; margin-bottom:10px; line-height:1.6;">
-        <strong>Cómo escribir el documento:</strong> cada título empieza con una palabra clave, dos puntos y el nombre.<br>
-        <code>MÓDULO 1: nombre</code> · <code>TEMA 1: nombre</code> · <code>SUBTEMA 1: nombre</code><br>
-        El texto que va debajo de un MÓDULO, TEMA o SUBTEMA es su contenido (deja una línea en blanco entre párrafos).<br>
-        <code>REFLEXIÓN: pregunta</code> va dentro de un subtema · <code>ACTIVIDAD: consigna</code> va dentro de un tema.<br>
-        Preguntas de evaluación (opcional): <code>PREGUNTA TEMA:</code> (retroalimentación, sin nota) o <code>PREGUNTA MÓDULO:</code> (examen del módulo, con nota), seguidas de sus opciones <code>A) B) C) D)</code> y <code>RESPUESTA: B</code>. Para verdadero/falso, sin opciones: <code>RESPUESTA: Verdadero</code>.
+
+      <details class="imp-ia" style="background:#f0fdf9; border:1px solid #a7f3d0; border-radius:16px; padding:10px 14px; margin-bottom:12px;">
+        <summary style="cursor:pointer; font-weight:700; font-size:13px;">🤖 ¿Tu material está desordenado? Deja que una IA lo organice (opcional)</summary>
+        <ol style="font-size:12.5px; line-height:1.65; margin:8px 0 8px 18px; padding:0; color:var(--ink-soft);">
+          <li>Pulsa <strong>"Copiar instrucciones para la IA"</strong>.</li>
+          <li>Abre ChatGPT, Gemini o Claude y <strong>pega</strong> esas instrucciones. Debajo, pega tu material (apuntes, manual, temario…).</li>
+          <li>La IA te devolverá el curso ya ordenado. Cópialo, pégalo en un Bloc de notas y guárdalo como <strong>.txt</strong> (o pégalo directo en el cuadro de más abajo).</li>
+          <li>Súbelo aquí. Los videos se agregan con el enlace de YouTube o Google Drive, y las imágenes se pueden añadir después si la IA no pudo incluirlas.</li>
+        </ol>
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          <button type="button" class="imp-copiar-ia" style="${estiloBtn}">📋 Copiar instrucciones para la IA</button>
+          <button type="button" class="imp-plantilla-btn" style="${estiloBtn}">⬇️ Descargar plantilla de ejemplo (.txt)</button>
+        </div>
+        <div class="imp-copiado" style="display:none; font-size:12px; color:var(--teal); margin-top:6px;"></div>
+      </details>
+
+      <div style="font-size:12.5px; font-weight:700; color:var(--ink); margin:4px 0 6px;">1) Sube tus archivos</div>
+      <label class="imp-zona" style="display:flex; flex-direction:column; align-items:center; gap:4px; padding:18px 12px; border:2px dashed #6ee7b7; border-radius:20px; background:#f8fffc; cursor:pointer; text-align:center;">
+        <span style="font-size:26px;">📥</span>
+        <span style="font-size:13px; font-weight:700; color:var(--ink);">Toca aquí o arrastra tus archivos</span>
+        <span style="font-size:11.5px; color:#8493ab;">Word (.docx) · PDF · texto (.txt) · puedes elegir varios a la vez, por ejemplo un archivo por módulo</span>
+        <input type="file" class="imp-archivo" multiple accept=".docx,.pdf,.txt,.md,.html,.htm,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none;">
+      </label>
+
+      <details style="margin:10px 0; font-size:12px; color:var(--ink-soft);">
+        <summary style="cursor:pointer; font-weight:700;">ℹ️ ¿Cómo reconoce mi documento?</summary>
+        <div style="line-height:1.65; margin-top:6px;">
+          • <strong>Word:</strong> si usaste los estilos de título, <em>Título 1 = Módulo, Título 2 = Tema, Título 3 = Subtema</em>. También reconoce los títulos escritos como <code>MÓDULO 1: nombre</code>, <code>TEMA 1: nombre</code>, <code>SUBTEMA 1: nombre</code>.<br>
+          • <strong>Imágenes de Word:</strong> se suben solas y quedan justo donde estaban en el documento.<br>
+          • <strong>Videos:</strong> pega el enlace de YouTube o Google Drive en una línea sola (o escribe <code>VIDEO: enlace</code>) y el video aparecerá en ese lugar. Un video que tengas descargado, súbelo primero a Google Drive, compártelo como "Cualquier persona con el enlace" y pega el enlace.<br>
+          • <strong>PDF:</strong> se leen el texto y las imágenes. Funciona mejor si el PDF ya trae <code>MÓDULO 1:</code>, <code>TEMA 1:</code>…; si no, se intenta deducir los títulos por el tamaño de la letra.<br>
+          • <strong>Preguntas, reflexiones y actividades:</strong> con <code>PREGUNTA TEMA:</code>, <code>PREGUNTA MÓDULO:</code>, <code>REFLEXIÓN:</code> y <code>ACTIVIDAD:</code> (mira la plantilla).<br>
+          • Antes de cargar siempre verás una <strong>vista previa</strong> para comprobar que todo quedó en su lugar.
+        </div>
+      </details>
+
+      <div class="imp-estado" style="display:none; font-size:12.5px; margin:8px 0; padding:9px 12px; border-radius:14px;"></div>
+
+      <div class="imp-resultado" style="display:none;">
+        <div class="imp-resumen" style="font-size:12.5px; line-height:1.6; padding:12px 14px; background:#fff; border:1px solid var(--line); border-radius:18px;"></div>
+        <div style="margin:10px 0 6px; font-size:12.5px; font-weight:700; color:var(--ink);">2) Revisa y carga</div>
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:6px;">
+          <label style="font-size:12px; color:var(--ink-soft); display:flex; align-items:center; gap:6px;">Dividir el texto en pantallas:
+            <select class="imp-dividir" style="padding:6px 10px; font-size:12px; border-radius:999px;">
+              <option value="1100" selected>Agrupar párrafos (recomendado)</option>
+              <option value="0">Un párrafo por pantalla</option>
+              <option value="1000000">Todo el subtema en una pantalla</option>
+            </select>
+          </label>
+          <button type="button" class="imp-cargar-btn" style="padding:10px 22px; border:none; border-radius:999px; background:var(--ink); color:#fff; font-size:13px; font-weight:800; cursor:pointer;">✅ Cargar al curso</button>
+        </div>
       </div>
-      <button type="button" class="imp-plantilla-btn" style="padding:7px 12px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink-soft); font-size:12px; font-weight:600; cursor:pointer; margin-bottom:10px;">⬇️ Descargar documento de ejemplo (.txt)</button>
-      <div style="display:flex; flex-direction:column; gap:8px;">
-        <label style="font-size:12px; font-weight:600; color:var(--ink-soft);">1) Sube tu documento (Word .docx o texto .txt) o pega el texto abajo</label>
-        <input type="file" class="imp-archivo" accept=".docx,.txt,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="font-size:12px;">
-        <textarea class="imp-texto" rows="10" placeholder="Pega aquí el texto de tu curso..." style="width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:6px; font-size:12.5px; font-family:'Inter', sans-serif; resize:vertical;"></textarea>
-        <button type="button" class="imp-revisar-btn" style="align-self:flex-start; padding:8px 14px; border:none; border-radius:6px; background:var(--ink); color:#fff; font-size:12.5px; font-weight:600; cursor:pointer;">2) Revisar antes de cargar</button>
-        <div class="imp-resumen" style="display:none; font-size:12.5px; line-height:1.6; padding:10px; background:#fff; border:1px solid var(--line); border-radius:8px;"></div>
-        <button type="button" class="imp-cargar-btn" style="display:none; align-self:flex-start; padding:8px 14px; border:none; border-radius:6px; background:var(--teal); color:#fff; font-size:12.5px; font-weight:700; cursor:pointer;">3) Cargar al curso</button>
-        <div class="imp-estado" style="display:none; font-size:12.5px; color:var(--teal);"></div>
-      </div>
+
+      <details class="imp-texto-wrap" style="margin-top:12px; font-size:12px;">
+        <summary style="cursor:pointer; font-weight:700; color:var(--ink-soft);">✏️ Ver o corregir el texto leído · o pegar aquí el texto de tu curso</summary>
+        <p style="margin:6px 0; color:#8493ab; line-height:1.5;">Aquí puedes ajustar títulos o párrafos antes de cargar. Las líneas <code>IMAGEN: [img-0001]</code> son las imágenes sacadas de tu documento: no las borres si quieres conservarlas. Después de editar, pulsa "Revisar de nuevo".</p>
+        <textarea class="imp-texto" rows="12" placeholder="Pega aquí el texto de tu curso (o sube un archivo arriba)..." style="width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:16px; font-size:12.5px; font-family:'Inter', sans-serif; resize:vertical;"></textarea>
+        <button type="button" class="imp-revisar-btn" style="${estiloBtn} margin-top:6px;">🔍 Revisar de nuevo</button>
+      </details>
     `;
+
     const texto = panel.querySelector('.imp-texto');
     const archivo = panel.querySelector('.imp-archivo');
+    const zona = panel.querySelector('.imp-zona');
     const revisarBtn = panel.querySelector('.imp-revisar-btn');
     const cargarBtn = panel.querySelector('.imp-cargar-btn');
+    const resultado = panel.querySelector('.imp-resultado');
     const resumenEl = panel.querySelector('.imp-resumen');
     const estado = panel.querySelector('.imp-estado');
+    const dividir = panel.querySelector('.imp-dividir');
+    const textoWrap = panel.querySelector('.imp-texto-wrap');
+    const copiado = panel.querySelector('.imp-copiado');
     let analisis = null;
+    let notasLectura = [];
+    let avisosLectura = [];
+
+    function mostrarEstado(msg, tipo){
+      estado.style.display = 'block';
+      estado.style.background = tipo === 'error' ? '#fff1f2' : tipo === 'ok' ? '#ecfdf5' : '#f1f5f9';
+      estado.style.color = tipo === 'error' ? '#be123c' : tipo === 'ok' ? '#047857' : 'var(--ink-soft)';
+      estado.textContent = msg;
+    }
+    function ocultarResultado(){ analisis = null; resultado.style.display = 'none'; }
 
     texto.value = importBorradores[cursoId] || '';
-    texto.addEventListener('input', () => {
-      importBorradores[cursoId] = texto.value;
-      analisis = null; cargarBtn.style.display = 'none'; resumenEl.style.display = 'none';
+    if (texto.value.trim()) textoWrap.open = true;
+    texto.addEventListener('input', () => { importBorradores[cursoId] = texto.value; ocultarResultado(); });
+
+    panel.querySelector('.imp-plantilla-btn').addEventListener('click', () => descargarTextoComoArchivo('plantilla-curso-imasevi.txt', IMPORT_PLANTILLA));
+    panel.querySelector('.imp-copiar-ia').addEventListener('click', async () => {
+      const ok = await copiarTextoPortapapeles(IMPORT_INSTRUCCIONES_IA);
+      copiado.style.display = 'block';
+      if (ok) { copiado.style.color = 'var(--teal)'; copiado.textContent = '✅ Instrucciones copiadas. Ahora ve a tu IA, pégalas (Ctrl+V) y debajo pega tu material.'; }
+      else { copiado.style.color = 'var(--danger)'; copiado.textContent = 'Tu navegador no permitió copiar. Se descargó un archivo con las instrucciones: ábrelo y copia su contenido.'; descargarTextoComoArchivo('instrucciones-para-la-IA-imasevi.txt', IMPORT_INSTRUCCIONES_IA); }
     });
 
-    panel.querySelector('.imp-plantilla-btn').addEventListener('click', () => {
-      const blob = new Blob([IMPORT_PLANTILLA], { type: 'text/plain;charset=utf-8' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'plantilla-curso-imasevi.txt';
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    });
-
-    archivo.addEventListener('change', async () => {
-      const f = archivo.files[0];
-      if (!f) return;
-      estado.style.display = 'block';
-      estado.style.color = 'var(--teal)';
-      estado.textContent = 'Leyendo el documento...';
-      try {
-        let contenido;
-        if (/\.docx$/i.test(f.name)) {
-          const mammoth = await cargarMammoth();
-          const res = await mammoth.extractRawText({ arrayBuffer: await f.arrayBuffer() });
-          contenido = res.value;
-        } else {
-          contenido = await f.text();
-        }
-        texto.value = contenido;
-        importBorradores[cursoId] = contenido;
-        analisis = null; cargarBtn.style.display = 'none'; resumenEl.style.display = 'none';
-        estado.textContent = 'Documento leído. Ahora pulsa "Revisar antes de cargar".';
-      } catch (err) {
-        estado.style.color = 'var(--danger)';
-        estado.textContent = 'No se pudo leer el archivo. Abre el documento, copia todo el texto y pégalo en el cuadro de abajo.';
-      }
-    });
-
-    revisarBtn.addEventListener('click', () => {
-      estado.style.display = 'none';
-      if (!texto.value.trim()) { alert('Primero sube o pega el texto del curso.'); return; }
-      analisis = analizarDocumentoCurso(texto.value);
+    function revisar(){
+      if (!texto.value.trim()) { mostrarEstado('Primero sube un archivo o pega el texto del curso.', 'error'); return; }
+      analisis = analizarDocumentoCurso(texto.value, { maxChars: Number(dividir.value) });
       const r = analisis.resumen;
-      resumenEl.style.display = 'block';
+      resultado.style.display = 'block';
+      const avisos = [...avisosLectura, ...analisis.avisos];
+      const notasHtml = notasLectura.length ? `<div style="margin-top:6px; color:var(--ink-soft);">${notasLectura.map(n => 'ℹ️ ' + escaparHtmlImp(n)).join('<br>')}</div>` : '';
+      const avisosHtml = avisos.length ? `<div style="margin-top:6px; color:#b45309;">⚠️ Revisa:<br>${avisos.slice(0, 25).map(a => '• ' + escaparHtmlImp(a)).join('<br>')}${avisos.length > 25 ? `<br>… y ${avisos.length - 25} aviso(s) más.` : ''}</div>` : '';
       if (r.modulos === 0) {
-        resumenEl.innerHTML = '⚠️ No se encontró ningún <strong>MÓDULO</strong>. Revisa que cada título empiece con la palabra clave y dos puntos, por ejemplo: <code>MÓDULO 1: Nombre</code>.';
+        resumenEl.innerHTML = '⚠️ No se encontró ningún <strong>MÓDULO</strong>. Revisa que los títulos usen los estilos de título de Word, o que empiecen con la palabra clave y dos puntos, por ejemplo <code>MÓDULO 1: Nombre</code>. Si tu material está desordenado, usa la opción "🤖 Deja que una IA lo organice".' + notasHtml + avisosHtml;
         cargarBtn.style.display = 'none';
         return;
       }
-      const estructura = analisis.modulos.map((mo, i) =>
-        `<div style="margin-top:6px;"><strong>Módulo ${i + 1}:</strong> ${escaparHtmlImp(mo.nombre)}` +
-        mo.temas.map((te, j) => `<div style="margin-left:14px;">Tema ${j + 1}: ${escaparHtmlImp(te.nombre)} <span style="color:#8493ab;">(${te.subtemas.length} subtemas)</span></div>`).join('') +
-        `</div>`).join('');
-      resumenEl.innerHTML =
-        `<div><strong>Esto se va a cargar:</strong> ${r.modulos} módulos · ${r.temas} temas · ${r.subtemas} subtemas · ${r.bloques} bloques de texto · ${r.reflexiones} preguntas de reflexión · ${r.actividades} actividades de aprendizaje · ${r.preguntas} preguntas de evaluación</div>` +
-        (analisis.avisos.length ? `<div style="margin-top:6px; color:var(--danger);">⚠️ Avisos:<br>${analisis.avisos.map(escaparHtmlImp).join('<br>')}</div>` : '') +
-        estructura;
       cargarBtn.style.display = 'inline-block';
-    });
+      resumenEl.innerHTML =
+        `<div><strong>Esto se va a cargar:</strong> ${r.modulos} módulo(s) · ${r.temas} tema(s) · ${r.subtemas} subtema(s) · ${r.textos} bloque(s) de texto · <strong>${r.imagenes} imagen(es)</strong> · <strong>${r.videos} video(s)</strong> · ${r.reflexiones} reflexión(es) · ${r.actividades} actividad(es) · ${r.preguntas} pregunta(s) de evaluación</div>` +
+        notasHtml + avisosHtml +
+        `<div style="margin-top:8px; font-size:11.5px; color:#8493ab;">Despliega cada módulo para comprobar el orden del contenido:</div>` +
+        vistaPreviaEstructura(analisis.modulos);
+      resultado.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    async function procesarArchivos(lista){
+      const archivos = Array.from(lista).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+      if (!archivos.length) return;
+      ocultarResultado();
+      const textos = [];
+      notasLectura = []; avisosLectura = [];
+      for (let i = 0; i < archivos.length; i++) {
+        const f = archivos[i];
+        mostrarEstado(`Leyendo "${f.name}" (${i + 1} de ${archivos.length})… Los documentos con muchas imágenes o los PDF grandes pueden tardar un poco.`);
+        try {
+          const r = await leerArchivoParaCurso(f);
+          if (r.texto && r.texto.trim()) textos.push(r.texto.trim());
+          (r.notas || []).forEach(n => notasLectura.push(archivos.length > 1 ? `${f.name}: ${n}` : n));
+          (r.avisos || []).forEach(a => avisosLectura.push(archivos.length > 1 ? `${f.name}: ${a}` : a));
+        } catch (err) {
+          const amigable = err && err.amigable ? err.message : 'no se pudo leer. Revisa tu conexión a internet o prueba guardándolo como .docx o .txt.';
+          avisosLectura.push(`${f.name}: ${amigable}`);
+        }
+      }
+      archivo.value = '';
+      texto.value = textos.join('\n\n');
+      importBorradores[cursoId] = texto.value;
+      if (!texto.value.trim()) { mostrarEstado('No se pudo leer ningún archivo. ' + avisosLectura.join(' '), 'error'); return; }
+      mostrarEstado(`Listo: se leyeron ${textos.length} archivo(s). Revisa la vista previa y pulsa "Cargar al curso".`, 'ok');
+      revisar();
+    }
+
+    archivo.addEventListener('change', () => procesarArchivos(archivo.files));
+    ['dragenter', 'dragover'].forEach(ev => zona.addEventListener(ev, (e) => { e.preventDefault(); zona.style.background = '#d1fae5'; }));
+    ['dragleave', 'drop'].forEach(ev => zona.addEventListener(ev, (e) => { e.preventDefault(); zona.style.background = '#f8fffc'; }));
+    zona.addEventListener('drop', (e) => { if (e.dataTransfer && e.dataTransfer.files.length) procesarArchivos(e.dataTransfer.files); });
+
+    revisarBtn.addEventListener('click', revisar);
+    dividir.addEventListener('change', () => { if (texto.value.trim()) revisar(); });
 
     cargarBtn.addEventListener('click', async () => {
       if (!analisis || analisis.resumen.modulos === 0) return;
       const r = analisis.resumen;
-      if (!confirm(`Se agregarán al curso ${r.modulos} módulos, ${r.temas} temas y ${r.subtemas} subtemas con su contenido.\n\nSi ya cargaste este mismo documento antes, se duplicará.\n\n¿Cargar ahora?`)) return;
+      if (!confirm(`Se agregarán al curso ${r.modulos} módulo(s), ${r.temas} tema(s), ${r.subtemas} subtema(s), ${r.imagenes} imagen(es) y ${r.videos} video(s) con su contenido.\n\nSi ya cargaste este mismo documento antes, se duplicará.\n\n¿Cargar ahora?`)) return;
       cargarBtn.disabled = true; revisarBtn.disabled = true;
-      estado.style.display = 'block'; estado.style.color = 'var(--teal)';
-      estado.textContent = 'Cargando... no cierres esta pantalla.';
+      mostrarEstado('Cargando… no cierres esta pantalla.');
       try {
-        await guardarDocumentoCurso(cursoId, analisis.modulos, (hechas, total) => {
-          estado.textContent = `Cargando... ${hechas} de ${total}`;
-        });
-        estado.textContent = '✅ Listo: el curso fue cargado. Abre "Módulos" para verlo.';
+        await guardarDocumentoCurso(
+          cursoId, analisis.modulos,
+          (hechas, total) => mostrarEstado(`Guardando el curso… ${hechas} de ${total}`),
+          (hechas, total) => mostrarEstado(`Subiendo imágenes… ${hechas} de ${total}`)
+        );
+        mostrarEstado('✅ Listo: el curso fue cargado. Abre la pestaña "Módulos" para verlo.', 'ok');
         texto.value = ''; importBorradores[cursoId] = '';
-        analisis = null; cargarBtn.style.display = 'none'; resumenEl.style.display = 'none';
-        archivo.value = '';
+        notasLectura = []; avisosLectura = [];
+        ocultarResultado();
       } catch (err) {
-        estado.style.color = 'var(--danger)';
-        estado.textContent = 'No se pudo cargar completo. Revisa tu conexión y avísame antes de volver a intentarlo, para no duplicar contenido.';
+        if (err && err.message === 'imagenes') {
+          mostrarEstado(`No se pudieron subir ${err.fallidas} imagen(es) (puede ser tu conexión). No se cargó nada todavía: pulsa "Cargar al curso" otra vez; las imágenes que ya se subieron no se repiten.`, 'error');
+        } else {
+          mostrarEstado('No se pudo cargar completo. Revisa tu conexión y revisa el módulo antes de volver a intentarlo, para no duplicar contenido.', 'error');
+        }
       } finally {
         cargarBtn.disabled = false; revisarBtn.disabled = false;
       }
