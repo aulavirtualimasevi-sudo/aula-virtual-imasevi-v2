@@ -1087,6 +1087,18 @@ div[style*="max-width:640px"][style*="box-shadow"], .ruta-hoja{
           <button type="button" id="guardarBienvenidaBtn" style="align-self:flex-start; padding:8px 14px; border:none; border-radius:6px; background:var(--teal); color:#fff; font-size:12.5px; font-weight:600; cursor:pointer;">Guardar bienvenida</button>
           <div id="bienvenidaStatus" style="font-size:12px; color:var(--teal); display:none;">Guardado ✓. Ya se aplica a todos los cursos.</div>
         </div>
+
+        <h3>🧹 Dejar la plataforma en blanco (borrar datos de prueba)</h3>
+        <div style="border:1.5px solid #fecaca; background:#fef2f2; border-radius:14px; padding:14px; margin-bottom:22px; font-size:12.5px; line-height:1.6; color:#7f1d1d;">
+          <p style="margin:0 0 8px;"><strong>Esto no se puede deshacer.</strong> Se conservan las cuentas de usuarios (Administrador, Profesores y Estudiantes), la bienvenida de la plataforma y el encabezado de impresión.</p>
+          <label style="display:flex; gap:8px; align-items:flex-start; margin-bottom:6px;"><input type="checkbox" id="limpiarCursosChk" checked style="margin-top:3px;"> <span><strong>Borrar todos los cursos</strong> con sus módulos, temas, subtemas, contenido, preguntas, respuestas, notas, mensajes, foros y registros de entradas.</span></label>
+          <label style="display:flex; gap:8px; align-items:flex-start; margin-bottom:10px;"><input type="checkbox" id="limpiarEstChk" checked style="margin-top:3px;"> <span><strong>Reiniciar a los estudiantes</strong>: quedan sin cursos matriculados, sin avance y con el tiempo de permanencia en cero (siguen pudiendo entrar con su cuenta).</span></label>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <input type="text" id="limpiarConfirmaInput" placeholder="Escribe BORRAR para confirmar" style="padding:8px 10px; border:1px solid #fca5a5; border-radius:8px; font-size:13px; min-width:210px;">
+            <button type="button" id="limpiarBtn" style="padding:9px 16px; border:none; border-radius:999px; background:#dc2626; color:#fff; font-weight:700; font-size:12.5px; cursor:pointer;">🗑️ Dejar en blanco</button>
+          </div>
+          <div id="limpiarEstado" style="margin-top:8px; display:none; font-size:12.5px;"></div>
+        </div>
       </div>
 
       <div id="adminPaneCursos">
@@ -7429,6 +7441,52 @@ CONTENIDO DEL CURSO (aquí empieza):
       bienvenidaMensajeInput.value = MENSAJE_BIENVENIDA_POR_DEFECTO;
     }
   }
+
+  // ----- Dejar la plataforma en blanco (solo el Administrador ve este botón) -----
+  const limpiarBtn = document.getElementById('limpiarBtn');
+  limpiarBtn.addEventListener('click', async () => {
+    const quiereCursos = document.getElementById('limpiarCursosChk').checked;
+    const quiereEst = document.getElementById('limpiarEstChk').checked;
+    const estado = document.getElementById('limpiarEstado');
+    const confirma = document.getElementById('limpiarConfirmaInput');
+    const msg = (t, color) => { estado.style.display = 'block'; estado.style.color = color || '#7f1d1d'; estado.innerHTML = t; };
+    if (!quiereCursos && !quiereEst) { msg('Marca al menos una opción.'); return; }
+    if (confirma.value.trim().toUpperCase() !== 'BORRAR') { msg('Para continuar escribe la palabra BORRAR en el cuadro.'); return; }
+    if (!confirm('Última advertencia: se borrarán los datos seleccionados y NO se pueden recuperar.\n\n¿Continuar?')) return;
+    limpiarBtn.disabled = true;
+    const fallos = [];
+    let borrados = 0;
+    try {
+      if (quiereCursos) {
+        const colecciones = ['bloques', 'preguntas', 'actividades', 'actividadesRespuestas', 'examenesResultados', 'mensajesForo', 'mensajes', 'sesiones', 'subtemas', 'temas', 'modulos', 'cursos'];
+        for (const nombre of colecciones) {
+          msg(`Borrando «${nombre}»…`, 'var(--ink-soft)');
+          try {
+            const snap = await getDocs(collection(db, nombre));
+            const refs = snap.docs.map(d => d.ref);
+            for (let i = 0; i < refs.length; i += 400) {
+              const lote = writeBatch(db);
+              refs.slice(i, i + 400).forEach(r => lote.delete(r));
+              await lote.commit();
+            }
+            borrados += refs.length;
+          } catch (err) { fallos.push(nombre); }
+        }
+      }
+      if (quiereEst) {
+        msg('Reiniciando estudiantes…', 'var(--ink-soft)');
+        try {
+          const snap = await getDocs(query(collection(db, 'usuarios'), where('rol', '==', 'estudiante')));
+          for (const d of snap.docs) {
+            try { await updateDoc(d.ref, { cursosIds: [], progresoCursos: {}, tiempoPorCurso: {} }); } catch (err) { fallos.push('estudiante ' + d.id); }
+          }
+        } catch (err) { fallos.push('usuarios'); }
+      }
+      if (fallos.length) msg(`Terminó, pero no se pudo limpiar: ${fallos.join(', ')}. Normalmente es por las reglas de seguridad de Firebase; avísame y las ajustamos.`, '#b45309');
+      else msg(`✅ Listo: la plataforma quedó en blanco (${borrados} registros borrados). Recarga la página para verla limpia.`, '#047857');
+      confirma.value = '';
+    } finally { limpiarBtn.disabled = false; }
+  });
 
   guardarBienvenidaBtn.addEventListener('click', async () => {
     guardarBienvenidaBtn.disabled = true;
