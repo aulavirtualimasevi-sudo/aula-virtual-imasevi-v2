@@ -774,7 +774,7 @@ div[style*="max-width:640px"][style*="box-shadow"], .ruta-hoja{
 
 
 /* ===== Área de estudio del estudiante (v6): más visual y dinámica ===== */
-#contenidoViewer{ --acento:#0ea5a4; }
+:root{ --acento:#0ea5a4; }
 #contenidoSeccionIntro.lec-intro{
   background:linear-gradient(135deg, var(--acento), color-mix(in srgb, var(--acento) 45%, #111827)) !important;
   border-radius:22px !important; padding:26px 18px !important; position:relative; overflow:hidden;
@@ -818,7 +818,7 @@ div[style*="max-width:640px"][style*="box-shadow"], .ruta-hoja{
 .lec-zoom img{ max-width:96vw; max-height:92vh; border-radius:12px; }
 #contenidoNavBar button{ border-radius:999px !important; padding:11px 22px !important; font-weight:700 !important; transition:transform .12s ease, box-shadow .12s ease; }
 #contenidoNavBar button:active{ transform:scale(.96); }
-#contenidoSiguienteBtn{ background:var(--acento) !important; box-shadow:0 6px 16px color-mix(in srgb, var(--acento) 40%, transparent); }
+#contenidoSiguienteBtn{ background:var(--acento, #0ea5a4) !important; color:#fff !important; box-shadow:0 6px 16px color-mix(in srgb, var(--acento) 40%, transparent); }
 #contenidoProgresoBarra{ background:var(--acento) !important; }
 @keyframes lecEntra{ from{ opacity:0; transform:translateY(10px); } to{ opacity:1; transform:none; } }
 @media (max-width:600px){ .lec-card{ padding:18px 16px 12px; border-radius:18px; } .lec-texto{ font-size:15.5px; } }
@@ -1993,7 +1993,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
             <div class="course-name">${curso.nombre}</div>
             <div class="course-hours">Mínimo ${curso.horasMinimas} horas</div>
           </div>
-          <button type="button" class="delete-curso-btn" data-curso-id="${curso.id}" data-curso-nombre="${curso.nombre}" title="Eliminar curso" style="background:none; border:1px solid var(--line); border-radius:8px; color:var(--danger); font-size:12px; padding:6px 10px; cursor:pointer; white-space:nowrap;">🗑️ Eliminar</button>
+          <button type="button" class="delete-curso-btn" data-curso-id="${curso.id}" data-curso-nombre="${String(curso.nombre).replace(/"/g, '&quot;')}" title="Eliminar curso" style="background:none; border:1px solid var(--line); border-radius:8px; color:var(--danger); font-size:12px; padding:6px 10px; cursor:pointer; white-space:nowrap;">🗑️ Eliminar</button>
         </div>
         <div style="font-size:11.5px; color:#8493ab;">Sigue las pestañas en orden. Solo se muestra una a la vez.</div>
         <div class="curso-tabs">
@@ -2019,7 +2019,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
           <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--line);">
             <label style="font-size:12px; font-weight:600; color:var(--ink-soft);">Enlace para que los estudiantes se matriculen en este curso</label>
             <div style="margin-top:6px;">
-              <button type="button" class="link-curso-btn" data-curso-id="${curso.id}" data-curso-nombre="${curso.nombre}" style="padding:7px 12px; border:1px solid var(--amber-deep); border-radius:8px; background:#fff; color:var(--amber-deep); font-size:12.5px; font-weight:600; cursor:pointer;">🔗 Generar enlace para estudiantes</button>
+              <button type="button" class="link-curso-btn" data-curso-id="${curso.id}" data-curso-nombre="${String(curso.nombre).replace(/"/g, '&quot;')}" style="padding:7px 12px; border:1px solid var(--amber-deep); border-radius:8px; background:#fff; color:var(--amber-deep); font-size:12.5px; font-weight:600; cursor:pointer;">🔗 Generar enlace para estudiantes</button>
             </div>
             <div class="link-status" data-linkstatus-for="${curso.id}" style="font-size:12px; color:var(--teal); display:none; word-break:break-all; margin-top:6px;"></div>
           </div>
@@ -2107,26 +2107,45 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
         btn.disabled = true;
         btn.textContent = 'Eliminando…';
         try {
-          // Elimina primero los módulos (y los temas, subtemas y contenido de cada uno) asociados a este curso
+          // Se juntan todos los registros que pertenecen al curso y se borran por lotes (rápido y completo)
+          const refs = [];
+          const juntar = (snap) => snap.docs.forEach(d => refs.push(d.ref));
           const modulosSnap = await getDocs(query(collection(db, 'modulos'), where('cursoId', '==', cursoId)));
-          for (const moduloDoc of modulosSnap.docs) {
-            const temasSnap = await getDocs(query(collection(db, 'temas'), where('moduloId', '==', moduloDoc.id)));
-            for (const temaDoc of temasSnap.docs) {
-              const subtemasSnap = await getDocs(query(collection(db, 'subtemas'), where('temaId', '==', temaDoc.id)));
-              for (const subtemaDoc of subtemasSnap.docs) {
-                await eliminarBloquesDeSubtema(subtemaDoc.id);
-                await deleteDoc(doc(db, 'subtemas', subtemaDoc.id));
-              }
-              await deleteDoc(doc(db, 'temas', temaDoc.id));
-            }
-            await deleteDoc(doc(db, 'modulos', moduloDoc.id));
+          const temasSnap = await getDocs(query(collection(db, 'temas'), where('cursoId', '==', cursoId)));
+          const subtemasSnap = await getDocs(query(collection(db, 'subtemas'), where('cursoId', '==', cursoId)));
+          const idsModulos = modulosSnap.docs.map(d => d.id);
+          // por si algún tema o subtema antiguo no trae el campo cursoId, también se busca por su padre
+          const idsTemas = new Set(temasSnap.docs.map(d => d.id));
+          const idsSubtemas = new Set(subtemasSnap.docs.map(d => d.id));
+          for (const mid of idsModulos) {
+            const ts = await getDocs(query(collection(db, 'temas'), where('moduloId', '==', mid)));
+            ts.docs.forEach(d => { if (!idsTemas.has(d.id)) { idsTemas.add(d.id); refs.push(d.ref); } });
           }
-          // Luego elimina el curso
-          await deleteDoc(doc(db, 'cursos', cursoId));
+          for (const tid of Array.from(idsTemas)) {
+            const ss = await getDocs(query(collection(db, 'subtemas'), where('temaId', '==', tid)));
+            ss.docs.forEach(d => { if (!idsSubtemas.has(d.id)) { idsSubtemas.add(d.id); refs.push(d.ref); } });
+          }
+          juntar(modulosSnap); juntar(temasSnap); juntar(subtemasSnap);
+          // contenido (bloques) de módulos, temas y subtemas
+          for (const [campo, ids] of [['moduloId', idsModulos], ['temaId', Array.from(idsTemas)], ['subtemaId', Array.from(idsSubtemas)]]) {
+            for (const id of ids) juntar(await getDocs(query(collection(db, 'bloques'), where(campo, '==', id))));
+          }
+          idsTemas.forEach(id => refs.push(doc(db, 'actividades', `tema_${id}`)));
+          idsSubtemas.forEach(id => refs.push(doc(db, 'actividades', `subtema_${id}`)));
+          for (const col of ['preguntas', 'actividadesRespuestas', 'examenesResultados', 'mensajesForo', 'mensajes']) {
+            try { juntar(await getDocs(query(collection(db, col), where('cursoId', '==', cursoId)))); } catch (e) { /* si no se puede leer, el curso se borra igual */ }
+          }
+          refs.push(doc(db, 'cursos', cursoId));
+          for (let i = 0; i < refs.length; i += 400) {
+            const lote = writeBatch(db);
+            refs.slice(i, i + 400).forEach(r => lote.delete(r));
+            btn.textContent = `Eliminando… ${Math.min(i + 400, refs.length)}/${refs.length}`;
+            await lote.commit();
+          }
           modulosListenersActivos.delete(cursoId);
           cursosExpandido.delete(cursoId);
         } catch (err) {
-          alert('No se pudo eliminar el curso. Intenta de nuevo.');
+          alert('No se pudo eliminar el curso (' + ((err && (err.code || err.message)) || 'error desconocido') + '). Si dice "permission-denied", las reglas de seguridad de Firebase no permiten borrar; avísame y las ajustamos.');
           btn.disabled = false;
           btn.textContent = '🗑️ Eliminar';
         }
@@ -3243,7 +3262,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
     // Color propio por módulo y marcador de pantallas del subtema
     const nombresModulo = Array.from(new Set(contenidoFlat.map(x => x.moduloNombre)));
     const posModulo = Math.max(0, nombresModulo.indexOf(item.moduloNombre));
-    contenidoViewer.style.setProperty('--acento', LEC_PALETA[posModulo % LEC_PALETA.length]);
+    document.documentElement.style.setProperty('--acento', LEC_PALETA[posModulo % LEC_PALETA.length]);
     contenidoSeccionIntro.classList.add('lec-intro');
     if (esInicioDeSubtema) contenidoSeccionEtiqueta.textContent = `${LEC_ICONOS[posModulo % LEC_ICONOS.length]}  ${item.moduloNombre} · ${item.temaNombre}`;
     const mismoSub = (x) => x.moduloNombre === item.moduloNombre && x.temaNombre === item.temaNombre && x.subtemaNombre === item.subtemaNombre;
@@ -7727,10 +7746,14 @@ CONTENIDO DEL CURSO (aquí empieza):
         // onAuthStateChanged se encarga de mostrar el panel
       }
     } catch (err) {
-      if (err.code === 'auth/unauthorized-domain' || err.code === 'auth/operation-not-supported-in-this-environment' || window.location.protocol === 'file:') {
-        showError('El acceso con Google solo funciona desde la dirección web de la plataforma (por ejemplo https://aulavirtualimasevi.netlify.app), no abriendo el archivo desde tu computador.');
-      } else if (err.code !== 'auth/popup-closed-by-user') {
-        showError('No se pudo iniciar sesión con Google. Intenta de nuevo.');
+      if (window.location.protocol === 'file:' || err.code === 'auth/operation-not-supported-in-this-environment') {
+        showError('El acceso con Google solo funciona desde la dirección web de la plataforma, no abriendo el archivo desde tu computador.');
+      } else if (err.code === 'auth/unauthorized-domain') {
+        showError('Google no está autorizado para esta dirección (' + window.location.hostname + '). En Firebase: Authentication > Configuración > Dominios autorizados > Agregar dominio, y escribe: ' + window.location.hostname);
+      } else if (err.code === 'auth/popup-blocked') {
+        showError('El navegador bloqueó la ventana de Google. Permite las ventanas emergentes para este sitio e intenta de nuevo.');
+      } else if (err.code !== 'auth/popup-closed-by-user' && err.code !== 'auth/cancelled-popup-request') {
+        showError('No se pudo iniciar sesión con Google (' + (err.code || 'error') + '). Intenta de nuevo.');
       }
       googleBtn.disabled = false;
     }
@@ -7786,7 +7809,7 @@ CONTENIDO DEL CURSO (aquí empieza):
       await setDoc(doc(db, 'usuarios', uid), datosUsuario);
       await mostrarPanelSegunUsuario(uid);
     } catch (err) {
-      googleErrorMsg.textContent = 'No se pudo guardar. Intenta de nuevo.';
+      googleErrorMsg.textContent = 'No se pudo guardar (' + ((err && err.code) || 'error') + '). ' + (err && err.code === 'permission-denied' ? 'Las reglas de seguridad de Firebase no permitieron crear la cuenta.' : 'Intenta de nuevo.');
       googleErrorMsg.style.display = 'block';
       googleCompleteBtn.disabled = false;
     }
