@@ -772,6 +772,90 @@ div[style*="max-width:640px"][style*="box-shadow"], .ruta-hoja{
 }
 @media print{ header.brand{ display:none; } }
 
+
+/* ===== Área de estudio del estudiante (v6): más visual y dinámica ===== */
+#contenidoViewer{ --acento:#0ea5a4; }
+#contenidoSeccionIntro.lec-intro{
+  background:linear-gradient(135deg, var(--acento), color-mix(in srgb, var(--acento) 45%, #111827)) !important;
+  border-radius:22px !important; padding:26px 18px !important; position:relative; overflow:hidden;
+  box-shadow:0 12px 30px color-mix(in srgb, var(--acento) 35%, transparent);
+  animation:lecEntra .5s ease both;
+}
+#contenidoSeccionIntro.lec-intro::after{ content:''; position:absolute; right:-40px; top:-40px; width:150px; height:150px; border-radius:50%; background:rgba(255,255,255,.12); }
+#contenidoSeccionIntro.lec-intro #contenidoSeccionEtiqueta{ color:rgba(255,255,255,.85) !important; }
+#contenidoSeccionIntro.lec-intro #contenidoSeccionTitulo{ font-size:23px !important; font-weight:800; }
+#contenidoBody.lec-mode{ padding:0 !important; background:transparent !important; border:none !important; box-shadow:none !important; min-height:0 !important; }
+.lec-card{ background:#fff; border:1px solid var(--line); border-radius:22px; padding:24px 24px 18px; box-shadow:0 10px 30px rgba(22,35,61,.07); border-top:5px solid var(--acento); animation:lecEntra .45s ease both; }
+.lec-meta{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px; font-size:11.5px; font-weight:700; color:#7a89a3; }
+.lec-dots{ display:flex; gap:5px; }
+.lec-dots i{ width:9px; height:9px; border-radius:50%; background:#dbe2ee; display:block; }
+.lec-dots i.on{ background:var(--acento); width:22px; border-radius:6px; }
+.lec-dots i.hecho{ background:color-mix(in srgb, var(--acento) 55%, #fff); }
+.lec-texto{ font-size:16px; line-height:1.75; color:var(--ink); }
+.lec-texto > *{ animation:lecEntra .5s ease both; }
+.lec-texto > *:nth-child(2){ animation-delay:.06s } .lec-texto > *:nth-child(3){ animation-delay:.12s } .lec-texto > *:nth-child(4){ animation-delay:.18s } .lec-texto > *:nth-child(5){ animation-delay:.24s } .lec-texto > *:nth-child(n+6){ animation-delay:.3s }
+.lec-texto p{ margin:0 0 14px; text-align:justify; hyphens:auto; }
+.lec-texto p.lec-lead{ font-size:18px; line-height:1.65; font-weight:500; color:#0f1f3d; border-left:4px solid var(--acento); padding-left:14px; text-align:left; }
+.lec-texto h4{ margin:18px 0 8px; font-size:17px; font-weight:800; color:var(--acento); }
+.lec-texto ul{ list-style:none; margin:0 0 14px; padding:0; display:flex; flex-direction:column; gap:8px; }
+.lec-texto ul li{ position:relative; padding:9px 12px 9px 38px; background:color-mix(in srgb, var(--acento) 7%, #fff); border-radius:12px; }
+.lec-texto ul li::before{ content:'✓'; position:absolute; left:11px; top:9px; width:20px; height:20px; border-radius:50%; background:var(--acento); color:#fff; font-size:11px; font-weight:800; display:flex; align-items:center; justify-content:center; }
+.lec-texto ol{ list-style:none; margin:0 0 14px; padding:0; counter-reset:paso; display:flex; flex-direction:column; gap:10px; }
+.lec-texto ol li{ counter-increment:paso; position:relative; padding:10px 12px 10px 48px; background:#f8fafc; border:1px solid var(--line); border-radius:14px; }
+.lec-texto ol li::before{ content:counter(paso); position:absolute; left:12px; top:9px; width:26px; height:26px; border-radius:50%; background:var(--acento); color:#fff; font-weight:800; font-size:13px; display:flex; align-items:center; justify-content:center; }
+.lec-callout{ display:flex; gap:12px; margin:0 0 16px; padding:14px 16px; border-radius:16px; border:1px solid color-mix(in srgb, var(--c) 35%, #fff); background:color-mix(in srgb, var(--c) 10%, #fff); }
+.lec-callout .ico{ font-size:22px; line-height:1.2; }
+.lec-callout .tit{ font-size:11px; font-weight:800; letter-spacing:.8px; text-transform:uppercase; color:var(--c); margin-bottom:2px; }
+.lec-callout .txt{ font-size:15px; line-height:1.65; }
+.lec-tabla{ width:100%; border-collapse:separate; border-spacing:0; margin:0 0 16px; border:1px solid var(--line); border-radius:14px; overflow:hidden; font-size:14px; }
+.lec-tabla td, .lec-tabla th{ padding:9px 12px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+.lec-tabla tr:first-child td{ background:color-mix(in srgb, var(--acento) 12%, #fff); font-weight:700; }
+.lec-tabla tr:last-child td{ border-bottom:none; }
+.lec-fig{ margin:0; text-align:center; animation:lecEntra .45s ease both; }
+.lec-fig img{ max-width:100%; max-height:62vh; border-radius:16px; box-shadow:0 10px 26px rgba(22,35,61,.14); cursor:zoom-in; }
+.lec-fig small{ display:block; margin-top:8px; color:#8493ab; font-size:11.5px; }
+.lec-zoom{ position:fixed; inset:0; background:rgba(8,15,30,.88); z-index:99999; display:flex; align-items:center; justify-content:center; padding:20px; cursor:zoom-out; }
+.lec-zoom img{ max-width:96vw; max-height:92vh; border-radius:12px; }
+#contenidoNavBar button{ border-radius:999px !important; padding:11px 22px !important; font-weight:700 !important; transition:transform .12s ease, box-shadow .12s ease; }
+#contenidoNavBar button:active{ transform:scale(.96); }
+#contenidoSiguienteBtn{ background:var(--acento) !important; box-shadow:0 6px 16px color-mix(in srgb, var(--acento) 40%, transparent); }
+#contenidoProgresoBarra{ background:var(--acento) !important; }
+@keyframes lecEntra{ from{ opacity:0; transform:translateY(10px); } to{ opacity:1; transform:none; } }
+@media (max-width:600px){ .lec-card{ padding:18px 16px 12px; border-radius:18px; } .lec-texto{ font-size:15.5px; } }
+
+/* Reflexión y actividades */
+.ref-overlay{ position:fixed; inset:0; z-index:9998; overflow-y:auto; background:linear-gradient(160deg,#fff7ed,#fdf2f8 55%,#eef2ff); padding:24px 14px; animation:lecEntra .35s ease both; }
+.ref-card{ max-width:680px; margin:0 auto; background:#fff; border-radius:26px; padding:28px 24px; box-shadow:0 18px 50px rgba(22,35,61,.14); }
+.ref-card .ref-emoji{ font-size:42px; text-align:center; }
+.ref-card h3{ margin:6px 0 4px; text-align:center; font-size:22px; color:var(--ink); }
+.ref-card .ref-sub{ text-align:center; font-size:12.5px; color:#8493ab; margin-bottom:18px; }
+.ref-preg{ margin-bottom:16px; padding:14px; background:#fffbeb; border:1px solid #fde68a; border-radius:18px; }
+.ref-preg .q{ font-weight:700; font-size:15px; line-height:1.5; color:#78350f; margin-bottom:8px; }
+.ref-preg textarea{ width:100%; min-height:90px; padding:10px 12px; border:1.5px solid #fcd34d; border-radius:12px; font:inherit; font-size:14.5px; resize:vertical; background:#fff; box-sizing:border-box; }
+.ref-btns{ display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap; margin-top:6px; }
+.ref-btns button{ padding:11px 22px; border-radius:999px; border:none; font-weight:800; cursor:pointer; font-size:13.5px; }
+
+/* Exámenes: una pregunta a la vez */
+.ex-overlay{ position:fixed; inset:0; z-index:9999; overflow-y:auto; background:linear-gradient(160deg,#0f172a,#1e293b); padding:20px 14px; color:#fff; }
+.ex-card{ max-width:720px; margin:0 auto; background:#fff; color:var(--ink); border-radius:26px; padding:26px 22px; box-shadow:0 24px 60px rgba(0,0,0,.35); animation:lecEntra .3s ease both; }
+.ex-top{ display:flex; align-items:center; gap:10px; font-size:12px; font-weight:700; color:#7a89a3; margin-bottom:6px; }
+.ex-barra{ flex:1; height:8px; background:#e8edf5; border-radius:999px; overflow:hidden; }
+.ex-barra i{ display:block; height:100%; background:linear-gradient(90deg,#14b8a6,#6366f1); border-radius:999px; transition:width .3s ease; }
+.ex-enun{ font-size:18px; font-weight:700; line-height:1.5; margin:16px 0; }
+.ex-opc{ display:block; width:100%; text-align:left; padding:13px 14px 13px 48px; margin-bottom:10px; border:2px solid var(--line); border-radius:16px; background:#fff; font:inherit; font-size:15px; cursor:pointer; position:relative; transition:all .15s ease; }
+.ex-opc::before{ content:attr(data-l); position:absolute; left:12px; top:50%; transform:translateY(-50%); width:26px; height:26px; border-radius:50%; background:#eef2f7; color:#51607d; font-weight:800; font-size:12px; display:flex; align-items:center; justify-content:center; }
+.ex-opc:hover{ border-color:#99f6e4; background:#f0fdfa; }
+.ex-opc.sel{ border-color:#14b8a6; background:#ecfeff; }
+.ex-opc.sel::before{ background:#14b8a6; color:#fff; }
+.ex-opc.ok{ border-color:#10b981; background:#ecfdf5; } .ex-opc.ok::before{ background:#10b981; color:#fff; content:'✓'; }
+.ex-opc.mal{ border-color:#f43f5e; background:#fff1f2; } .ex-opc.mal::before{ background:#f43f5e; color:#fff; content:'✗'; }
+.ex-fb{ margin:6px 0 10px; padding:10px 14px; border-radius:14px; font-size:13.5px; font-weight:600; }
+.ex-nav{ display:flex; justify-content:space-between; gap:10px; margin-top:12px; }
+.ex-nav button{ padding:11px 24px; border-radius:999px; border:none; font-weight:800; font-size:13.5px; cursor:pointer; }
+.ex-nav button[disabled]{ opacity:.4; cursor:not-allowed; }
+.ex-opc[disabled]{ opacity:1 !important; color:var(--ink); cursor:default; }
+.ex-opc[disabled]:hover{ background:#fff; border-color:var(--line); }
+.ex-opc.ok[disabled]:hover{ background:#ecfdf5; border-color:#10b981; }
 </style>
 </head>
 <body>
@@ -3054,6 +3138,50 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
     return flat;
   }
 
+  const LEC_PALETA = ['#0ea5a4', '#6366f1', '#f59e0b', '#ec4899', '#10b981', '#3b82f6'];
+  const LEC_ICONOS = ['📘', '🧭', '🧪', '🎯', '🚀', '🌟'];
+  const LEC_CALLOUTS = {
+    'importante': ['⚠️', '#f59e0b', 'Importante'], 'recuerda': ['🧠', '#8b5cf6', 'Recuerda'], 'ejemplo': ['💡', '#0ea5a4', 'Ejemplo'],
+    'nota': ['📝', '#3b82f6', 'Nota'], 'atencion': ['🚨', '#ef4444', 'Atención'], 'dato curioso': ['✨', '#ec4899', 'Dato curioso'],
+    'consejo': ['🎯', '#10b981', 'Consejo'], 'definicion': ['📖', '#6366f1', 'Definición'], 'clave': ['🔑', '#f59e0b', 'Idea clave']
+  };
+
+  // Convierte el texto de una pantalla en tarjetas, listas, recuadros y pasos (todo con el texto ya escapado)
+  function renderTextoLeccion(texto, esPrimero){
+    const parrafos = String(texto).split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
+    let primeroUsado = false;
+    const inline = (t) => textoBloqueAHtml(t);
+    return parrafos.map(p => {
+      const lineas = p.split('\n').map(l => l.trim()).filter(Boolean);
+      const m = p.match(/^[^\p{L}\p{N}]*([\p{L} ]{3,14}?)\s*:\s*([\s\S]+)$/u);
+      if (m) {
+        const clave = normalizarEtiqueta(m[1]);
+        if (LEC_CALLOUTS[clave]) {
+          const [ico, color, tit] = LEC_CALLOUTS[clave];
+          return `<div class="lec-callout" style="--c:${color}"><div class="ico">${ico}</div><div><div class="tit">${tit}</div><div class="txt">${inline(m[2]).replace(/\n/g, '<br>')}</div></div></div>`;
+        }
+      }
+      if (lineas.every(l => /^[•\-*·]\s+/.test(l))) return '<ul>' + lineas.map(l => `<li>${inline(l.replace(/^[•\-*·]\s+/, ''))}</li>`).join('') + '</ul>';
+      if (lineas.length > 1 && lineas.every(l => /^\d+[.)]\s+/.test(l))) return '<ol>' + lineas.map(l => `<li>${inline(l.replace(/^\d+[.)]\s+/, ''))}</li>`).join('') + '</ol>';
+      if (lineas.length > 1 && lineas.every(l => l.includes(' | '))) return '<table class="lec-tabla">' + lineas.map(l => '<tr>' + l.split(' | ').map(c => `<td>${inline(c)}</td>`).join('') + '</tr>').join('') + '</table>';
+      if (lineas.length === 1 && /^\*\*[^*]+\*\*:?$/.test(lineas[0]) && lineas[0].length < 90) return `<h4>${escaparHtmlImp(lineas[0].replace(/\*\*/g, '').replace(/:$/, ''))}</h4>`;
+      const lead = esPrimero && !primeroUsado && p.length < 420;
+      primeroUsado = true;
+      return `<p${lead ? ' class="lec-lead"' : ''}>${lineas.map(inline).join('<br>')}</p>`;
+    }).join('');
+  }
+
+  // Ampliar imágenes de la lección al tocarlas
+  document.addEventListener('click', (e) => {
+    const im = e.target.closest && e.target.closest('.lec-img');
+    if (!im) return;
+    const z = document.createElement('div');
+    z.className = 'lec-zoom';
+    z.innerHTML = `<img src="${im.src}" alt="">`;
+    z.addEventListener('click', () => z.remove());
+    document.body.appendChild(z);
+  });
+
   function renderContenidoActual(){
     contenidoFinal.style.display = 'none';
     contenidoViewer.style.display = 'block';
@@ -3100,27 +3228,35 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
       ytPlayerActual = null;
     }
 
+    // Color propio por módulo y marcador de pantallas del subtema
+    const nombresModulo = Array.from(new Set(contenidoFlat.map(x => x.moduloNombre)));
+    const posModulo = Math.max(0, nombresModulo.indexOf(item.moduloNombre));
+    contenidoViewer.style.setProperty('--acento', LEC_PALETA[posModulo % LEC_PALETA.length]);
+    contenidoSeccionIntro.classList.add('lec-intro');
+    if (esInicioDeSubtema) contenidoSeccionEtiqueta.textContent = `${LEC_ICONOS[posModulo % LEC_ICONOS.length]}  ${item.moduloNombre} · ${item.temaNombre}`;
+    const mismoSub = (x) => x.moduloNombre === item.moduloNombre && x.temaNombre === item.temaNombre && x.subtemaNombre === item.subtemaNombre;
+    const pantallasSub = contenidoFlat.filter(mismoSub);
+    const posEnSub = contenidoFlat.slice(0, contenidoIndex + 1).filter(mismoSub).length;
+    const metaHtml = `<div class="lec-meta"><span>Pantalla ${posEnSub} de ${pantallasSub.length}</span><span class="lec-dots">${pantallasSub.map((_, k) => `<i class="${k + 1 === posEnSub ? 'on' : (k + 1 < posEnSub ? 'hecho' : '')}"></i>`).join('')}</span></div>`;
+    contenidoBody.classList.remove('lec-mode');
+    if (esInicioDeSubtema && contenidoIndex > 0) mostrarAvisoToast('🎉 ¡Subtema completado! Sigue así.');
+
     if (item.bloque.tipo === 'video') {
       renderBloqueVideo(item.bloque.contenido);
     } else if (item.bloque.tipo === 'imagen') {
       contenidoSeccionIntro.style.display = esInicioDeSubtema ? 'block' : 'none';
       contenidoBreadcrumb.style.display = 'flex';
-      contenidoBody.style.padding = '14px';
-      contenidoBody.style.background = 'var(--paper-card)';
-      contenidoBody.style.border = '1px solid var(--line)';
-      contenidoBody.style.boxShadow = '0 4px 14px rgba(22,35,61,0.05)';
-      contenidoBody.innerHTML = `<img src="${item.bloque.contenido}" style="max-width:100%; display:block; margin:0 auto; border-radius:8px;">`;
+      contenidoBody.classList.add('lec-mode');
+      contenidoBody.innerHTML = `<div class="lec-card">${metaHtml}<figure class="lec-fig"><img class="lec-img" src="${escaparHtmlImp(item.bloque.contenido)}" alt="Imagen de la lección"><small>🔍 Toca la imagen para verla en grande</small></figure></div>`;
       contenidoSiguienteBtn.style.display = 'inline-block';
       contenidoSiguienteBtn.textContent = contenidoIndex === contenidoFlat.length - 1 ? 'Finalizar ✓' : 'Siguiente →';
     } else {
       // Bloque de texto: vista normal, con ruta y encabezado de sección visibles
       contenidoSeccionIntro.style.display = esInicioDeSubtema ? 'block' : 'none';
       contenidoBreadcrumb.style.display = 'flex';
-      contenidoBody.style.padding = '22px';
-      contenidoBody.style.background = 'var(--paper-card)';
-      contenidoBody.style.border = '1px solid var(--line)';
-      contenidoBody.style.boxShadow = '0 4px 14px rgba(22,35,61,0.05)';
-      contenidoBody.innerHTML = `<div style="white-space:pre-wrap; text-align:justify;">${textoBloqueAHtml(item.bloque.contenido)}</div>`;
+      contenidoBody.classList.add('lec-mode');
+      const esPrimero = posEnSub === 1 || !contenidoFlat.slice(0, contenidoIndex).some(x => mismoSub(x) && x.bloque.tipo === 'texto');
+      contenidoBody.innerHTML = `<div class="lec-card">${metaHtml}<div class="lec-texto">${renderTextoLeccion(item.bloque.contenido, esPrimero)}</div></div>`;
       contenidoSiguienteBtn.style.display = 'inline-block';
       contenidoSiguienteBtn.textContent = contenidoIndex === contenidoFlat.length - 1 ? 'Finalizar ✓' : 'Siguiente →';
     }
@@ -3134,6 +3270,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
   // solo aparece cuando el video termina (en YouTube; en Drive no se puede detectar el
   // final, así que ahí se muestra el botón de inmediato).
   function renderBloqueVideo(url){
+    contenidoBody.classList.remove('lec-mode');
     contenidoSeccionIntro.style.display = 'none';
     contenidoBreadcrumb.style.display = 'none';
     contenidoBody.style.padding = '0';
@@ -3890,6 +4027,14 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
         const cursoSnap = await getDoc(doc(db, 'cursos', cursoId));
         const maxPreguntas = (cursoSnap.exists() ? cursoSnap.data().maxPreguntasFinal : null) || 20;
 
+        // Si el curso tiene su propio banco de preguntas del examen final, se usa solo ese
+        const bancoFinal = await getDocs(query(collection(db, 'preguntas'), where('nivelId', '==', cursoId)));
+        if (!bancoFinal.empty) {
+          const propias = bancoFinal.docs.map(d => ({ id: d.id, ...d.data() }));
+          ejecutarExamenConPreguntas(barajar(propias).slice(0, maxPreguntas), { nivel: 'curso', nivelId: cursoId, cursoId, titulo, calificado: true, resolve });
+          return;
+        }
+
         const modulosSnap = await getDocs(query(collection(db, 'modulos'), where('cursoId', '==', cursoId)));
         const moduloIds = modulosSnap.docs.map(d => d.id);
         if (moduloIds.length === 0) { resolve(); return; }
@@ -3917,10 +4062,10 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
   // (Curso). "resolve" es la función de la Promesa que lo llamó, para avisar cuando termina.
   function ejecutarExamenConPreguntas(preguntas, { nivel, nivelId, cursoId, titulo, calificado, resolve }){
       const overlay = document.createElement('div');
-      overlay.style.cssText = 'position:fixed; inset:0; background:rgba(10,20,15,0.92); z-index:9999; overflow-y:auto; display:flex; justify-content:center; padding:30px 16px;';
+      overlay.className = 'ex-overlay';
 
       const caja = document.createElement('div');
-      caja.style.cssText = 'background:#fff; border-radius:14px; max-width:640px; width:100%; padding:26px; height:fit-content; box-shadow:0 20px 50px rgba(0,0,0,0.3);';
+      caja.className = 'ex-card';
       overlay.appendChild(caja);
       document.body.appendChild(overlay);
 
@@ -3937,60 +4082,64 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
         caja.querySelector('.examen-empezar-btn').addEventListener('click', pintarPreguntas);
       }
 
+      // Una pregunta a la vez. En el repaso (sin nota) se muestra enseguida si acertó; en el examen con nota no se muestra nada hasta el final.
       function pintarPreguntas(){
-        const preguntasHtml = preguntas.map((p, idx) => {
-          let opcionesHtml = '';
-          if (p.tipo === 'vf') {
-            opcionesHtml = `
-              <label style="display:flex; align-items:center; gap:7px; padding:6px 0; font-size:13.5px;"><input type="radio" name="examen-p${idx}" value="true"> Verdadero</label>
-              <label style="display:flex; align-items:center; gap:7px; padding:6px 0; font-size:13.5px;"><input type="radio" name="examen-p${idx}" value="false"> Falso</label>
-            `;
-          } else {
-            opcionesHtml = (p.opciones || []).map((op, i) => `
-              <label style="display:flex; align-items:center; gap:7px; padding:6px 0; font-size:13.5px;"><input type="radio" name="examen-p${idx}" value="${i}"> ${op}</label>
-            `).join('');
-          }
-          return `
-            <div style="margin-bottom:18px; padding-bottom:14px; border-bottom:1px solid var(--line);">
-              <div style="font-weight:700; font-size:14px; color:var(--ink); margin-bottom:6px;">${idx + 1}. ${p.enunciado}</div>
-              <div style="display:flex; flex-direction:column;">${opcionesHtml}</div>
-            </div>
-          `;
-        }).join('');
+        const E = escaparHtmlImp;
+        const elegidas = new Array(preguntas.length).fill(null);
+        let actual = 0;
+        let revelada = false;
 
-        caja.innerHTML = `
-          <h3 style="font-family:'Source Serif 4', serif; margin:0 0 14px; color:var(--ink);">${titulo}</h3>
-          <form class="examen-form">${preguntasHtml}
-            <button type="submit" style="padding:10px 18px; border:none; border-radius:8px; background:var(--ink); color:#fff; font-size:13.5px; font-weight:600; cursor:pointer;">Enviar respuestas</button>
-          </form>
-        `;
+        const opcionesDe = (p) => p.tipo === 'vf' ? ['Verdadero', 'Falso'] : (p.opciones || []);
+        const valorDe = (p, i) => p.tipo === 'vf' ? (i === 0) : i;       // vf: Verdadero = true
+        const esCorrectaOpc = (p, i) => valorDe(p, i) === p.respuestaCorrecta;
 
-        caja.querySelector('.examen-form').addEventListener('submit', async (e) => {
-          e.preventDefault();
-          const form = e.target;
+        function pintar(){
+          const p = preguntas[actual];
+          const ops = opcionesDe(p);
+          const ultima = actual === preguntas.length - 1;
+          const pct = Math.round(((actual + (revelada || elegidas[actual] !== null ? 1 : 0)) / preguntas.length) * 100);
+          caja.innerHTML = `
+            <div class="ex-top"><span>${E(titulo)}</span><span class="ex-barra"><i style="width:${pct}%"></i></span><span>${actual + 1}/${preguntas.length}</span></div>
+            <div class="ex-enun">${E(p.enunciado)}</div>
+            <div class="ex-ops">${ops.map((op, i) => {
+              let cls = '';
+              if (revelada) { if (esCorrectaOpc(p, i)) cls = 'ok'; else if (elegidas[actual] === i) cls = 'mal'; }
+              else if (elegidas[actual] === i) cls = 'sel';
+              return `<button type="button" class="ex-opc ${cls}" data-i="${i}" data-l="${'ABCDEFGH'[i] || i + 1}" ${revelada ? 'disabled' : ''}>${E(op)}</button>`;
+            }).join('')}</div>
+            ${revelada ? (esCorrectaOpc(p, elegidas[actual]) ? '<div class="ex-fb" style="background:#ecfdf5; color:#047857;">🎉 ¡Correcto!</div>' : '<div class="ex-fb" style="background:#fff1f2; color:#be123c;">Casi. La respuesta correcta está marcada en verde.</div>') : ''}
+            <div class="ex-nav">
+              <button type="button" class="ex-ant" style="background:#eef2f7; color:#51607d;" ${actual === 0 || !calificado ? 'disabled' : ''}>← Anterior</button>
+              ${(!calificado && !revelada)
+                ? `<button type="button" class="ex-sig" style="background:#14b8a6; color:#fff;" ${elegidas[actual] === null ? 'disabled' : ''}>Comprobar</button>`
+                : `<button type="button" class="ex-sig" style="background:${ultima ? '#6366f1' : '#14b8a6'}; color:#fff;" ${elegidas[actual] === null ? 'disabled' : ''}>${ultima ? 'Terminar ✓' : 'Siguiente →'}</button>`}
+            </div>`;
+          caja.querySelectorAll('.ex-opc').forEach(btn => btn.addEventListener('click', () => { elegidas[actual] = Number(btn.dataset.i); pintar(); }));
+          const ant = caja.querySelector('.ex-ant');
+          if (ant) ant.addEventListener('click', () => { if (actual > 0) { actual--; revelada = false; pintar(); } });
+          caja.querySelector('.ex-sig').addEventListener('click', () => {
+            if (elegidas[actual] === null) return;
+            if (!calificado && !revelada) { revelada = true; pintar(); return; }
+            if (!ultima) { actual++; revelada = false; pintar(); return; }
+            finalizar();
+          });
+        }
+
+        async function finalizar(){
+          caja.innerHTML = '<p style="text-align:center; color:#7a89a3;">Guardando tus respuestas…</p>';
           let correctas = 0;
           const detalle = preguntas.map((p, idx) => {
-            const seleccionEl = form.querySelector(`input[name="examen-p${idx}"]:checked`);
-            let esCorrecta = false;
-            let valorElegido = null;
-            if (seleccionEl) {
-              if (p.tipo === 'vf') {
-                valorElegido = seleccionEl.value === 'true';
-                esCorrecta = valorElegido === p.respuestaCorrecta;
-              } else {
-                valorElegido = parseInt(seleccionEl.value, 10);
-                esCorrecta = valorElegido === p.respuestaCorrecta;
-              }
+            const sel = elegidas[idx];
+            let esCorrecta = false, valorElegido = null;
+            if (sel !== null) {
+              valorElegido = valorDe(p, sel);
+              esCorrecta = valorElegido === p.respuestaCorrecta;
             }
             if (esCorrecta) correctas++;
             return { p, esCorrecta, valorElegido };
           });
-
           const puntaje = Math.round((correctas / preguntas.length) * 100);
           const aprobado = puntaje >= 70;
-
-          // Versión simple (sin referencias a objetos) de cada pregunta, para poder
-          // guardarla en Firestore y mostrarla luego en el examen impreso.
           const detalleParaGuardar = detalle.map(({ p, esCorrecta, valorElegido }) => ({
             enunciado: p.enunciado,
             tipo: p.tipo,
@@ -4001,15 +4150,16 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
               : (p.tipo === 'vf' ? (valorElegido ? 'Verdadero' : 'Falso') : p.opciones[valorElegido]),
             esCorrecta
           }));
-
-          if (calificado) {
-            await guardarResultadoExamen({ nivel, nivelId, cursoId, titulo, puntaje, aprobado, calificado: true, detalle: detalleParaGuardar });
-          } else {
-            await guardarResultadoExamen({ nivel, nivelId, cursoId, titulo, puntaje, aprobado: null, calificado: false, detalle: detalleParaGuardar });
+          try {
+            if (calificado) await guardarResultadoExamen({ nivel, nivelId, cursoId, titulo, puntaje, aprobado, calificado: true, detalle: detalleParaGuardar });
+            else await guardarResultadoExamen({ nivel, nivelId, cursoId, titulo, puntaje, aprobado: null, calificado: false, detalle: detalleParaGuardar });
+          } catch (err) {
+            if (calificado) { alert('No se pudo guardar tu nota. Revisa tu conexión e intenta enviar de nuevo.'); pintar(); return; }
           }
-
           pintarResultado(puntaje, aprobado, detalle);
-        });
+        }
+
+        pintar();
       }
 
       function pintarResultado(puntaje, aprobado, detalle){
@@ -4190,35 +4340,51 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
       } catch (err) { /* si falla la verificación, igual se muestra la actividad */ }
 
       const overlay = document.createElement('div');
-      overlay.style.cssText = 'position:fixed; inset:0; background:rgba(10,20,15,0.92); z-index:9999; overflow-y:auto; display:flex; justify-content:center; padding:30px 16px;';
-
+      overlay.className = 'ref-overlay';
       const caja = document.createElement('div');
-      caja.style.cssText = 'background:#fff; border-radius:14px; max-width:640px; width:100%; padding:26px; height:fit-content; box-shadow:0 20px 50px rgba(0,0,0,0.3);';
+      caja.className = 'ref-card';
       overlay.appendChild(caja);
       document.body.appendChild(overlay);
 
+      // Si el enunciado trae varias preguntas numeradas (1. ... 2. ...), cada una tiene su propia caja de respuesta
+      let preguntasLista = [enunciado];
+      if (nivel === 'subtema') {
+        const numeradas = enunciado.split('\n').map(l => l.trim()).filter(Boolean);
+        if (numeradas.length > 1 && numeradas.every(l => /^\d+[.)]\s+/.test(l))) preguntasLista = numeradas.map(l => l.replace(/^\d+[.)]\s+/, ''));
+      }
+      const multiples = preguntasLista.length > 1;
+      const E = escaparHtmlImp;
       caja.innerHTML = `
-        <h3 style="font-family:'Source Serif 4', serif; margin:0 0 8px; color:var(--ink);">${cfg.icono} ${cfg.etiqueta}: ${titulo}</h3>
-        <p style="white-space:pre-wrap; font-size:13.5px; color:var(--ink-soft); margin:0 0 16px; padding:10px; background:var(--paper); border-radius:8px;">${enunciado}</p>
+        <div class="ref-emoji">${nivel === 'subtema' ? '💭' : '🎯'}</div>
+        <h3>${nivel === 'subtema' ? 'Momento de reflexión' : 'Actividad de aprendizaje'}</h3>
+        <div class="ref-sub">${E(titulo || '')}</div>
         <form class="actividad-respuesta-form">
-          <label style="display:block; font-size:12px; font-weight:600; color:var(--ink); margin-bottom:5px;">${cfg.pideEnlace ? 'Tu respuesta (opcional si vas a adjuntar un enlace)' : 'Tu respuesta'}</label>
-          <textarea class="actividad-respuesta-texto" rows="4" placeholder="Escribe tu respuesta aquí..." style="width:100%; padding:7px 9px; border:1px solid var(--line); border-radius:6px; font-size:13px; font-family:'Inter', sans-serif; resize:vertical; margin-bottom:10px;"></textarea>
+          ${preguntasLista.map((q, k) => `
+            <div class="ref-preg">
+              <div class="q">${multiples ? (k + 1) + '. ' : ''}${E(q).replace(/\n/g, '<br>')}</div>
+              <textarea class="ref-ta" placeholder="Escribe tu respuesta con tus propias palabras…"></textarea>
+            </div>`).join('')}
           ${cfg.pideEnlace ? `
-          <label style="display:block; font-size:12px; font-weight:600; color:var(--ink); margin-bottom:5px;">Enlace a tu documento (opcional, por ejemplo de Google Drive)</label>
-          <input type="text" class="actividad-respuesta-enlace" placeholder="https://..." style="width:100%; padding:7px 9px; border:1px solid var(--line); border-radius:6px; font-size:13px; margin-bottom:6px;">
-          ` : ''}
-          <p class="actividad-error-msg" style="display:none; color:var(--danger); font-size:12px; margin:0 0 10px;">${cfg.pideEnlace ? 'Escribe una respuesta o pega un enlace antes de continuar.' : 'Escribe tu respuesta antes de continuar.'}</p>
-          <button type="submit" class="actividad-enviar-btn" style="padding:10px 18px; border:none; border-radius:8px; background:var(--ink); color:#fff; font-size:13.5px; font-weight:600; cursor:pointer;">Enviar y continuar →</button>
+          <div class="ref-preg" style="background:#f0f9ff; border-color:#bae6fd;">
+            <div class="q" style="color:#075985;">🔗 Enlace a tu documento (opcional, por ejemplo de Google Drive)</div>
+            <input type="text" class="actividad-respuesta-enlace" placeholder="https://..." style="width:100%; padding:10px 12px; border:1.5px solid #7dd3fc; border-radius:12px; font-size:14px; box-sizing:border-box;">
+          </div>` : ''}
+          <p class="actividad-error-msg" style="display:none; color:var(--danger); font-size:12.5px; margin:0 0 8px; text-align:center;">${cfg.pideEnlace ? 'Escribe una respuesta o pega un enlace antes de continuar.' : (multiples ? 'Responde todas las preguntas antes de continuar.' : 'Escribe tu respuesta antes de continuar.')}</p>
+          <div class="ref-btns"><button type="submit" class="actividad-enviar-btn" style="background:linear-gradient(135deg,#f59e0b,#ec4899); color:#fff;">Enviar y continuar →</button></div>
         </form>
       `;
 
       caja.querySelector('.actividad-respuesta-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const respuestaTexto = caja.querySelector('.actividad-respuesta-texto').value.trim();
+        const respuestasCajas = Array.from(caja.querySelectorAll('.ref-ta')).map(t => t.value.trim());
+        const faltan = cfg.pideEnlace ? false : respuestasCajas.some(r => !r);
+        const respuestaTexto = multiples
+          ? respuestasCajas.map((r, k) => `${k + 1}. ${preguntasLista[k]}\n→ ${r || '(sin respuesta)'}`).join('\n\n')
+          : (respuestasCajas[0] || '');
         const enlaceInput = caja.querySelector('.actividad-respuesta-enlace');
         const enlaceDocumento = enlaceInput ? enlaceInput.value.trim() : '';
         const errorMsg = caja.querySelector('.actividad-error-msg');
-        if (!respuestaTexto && !enlaceDocumento) {
+        if ((!respuestasCajas.some(Boolean) && !enlaceDocumento) || faltan) {
           errorMsg.style.display = 'block';
           return;
         }
@@ -4477,6 +4643,18 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
       }
       const ul = document.createElement('ul');
       ul.style.cssText = 'list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px;';
+      const liFinal = document.createElement('li');
+      liFinal.style.cssText = 'padding:10px; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; display:flex; flex-direction:column; gap:8px;';
+      const tFinal = document.createElement('div');
+      tFinal.style.cssText = 'font-weight:700; font-size:13px; color:var(--ink);';
+      tFinal.textContent = 'Examen final del curso';
+      liFinal.appendChild(tFinal);
+      const notaFinal = document.createElement('div');
+      notaFinal.style.cssText = 'font-size:11.5px; color:#92400e; line-height:1.5;';
+      notaFinal.textContent = 'Si cargas preguntas aquí, el examen final usa solo este banco. Si lo dejas vacío, toma preguntas al azar de los exámenes de los módulos. Cuántas ve cada estudiante se define en la fórmula del curso.';
+      liFinal.appendChild(notaFinal);
+      liFinal.appendChild(crearFilaEvaluacion({ nivel: 'curso', nivelId: cursoId, cursoId, etiqueta: '🏁 Banco de preguntas del examen final (lleva nota)' }));
+      ul.appendChild(liFinal);
       for (let i = 0; i < modulos.length; i++) {
         const modulo = modulos[i];
         const temasSnap = await getDocs(query(collection(db, 'temas'), where('moduloId', '==', modulo.id)));
@@ -4700,36 +4878,54 @@ RESPUESTA: C
     return String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
   }
 
-  // ----- Reconocer las palabras clave (títulos, preguntas, imágenes, videos) -----
-  const RE_MARCA = /^(pregunta\s+(?:del\s+)?(?:m[oó]dulo|tema)|m[oó]dulo|tema|subtema|reflexi[oó]n|actividad|imagen|foto|v[ií]deo)\s*(\d+(?:\.\d+)*)?\s*[:：]\s*(.*)$/i;
+  // ----- Reconocer las palabras clave (títulos, preguntas, reflexiones, imágenes, videos) -----
+  const RE_ETIQUETA = /^([^:：\n]{2,60}?)\s*[:：]\s*(.*)$/;
   const RE_MARCA_NUM = /^(m[oó]dulo|tema|subtema)\s+(\d+(?:\.\d+)*)\s*(?:[.\-–—)]\s*(.+))?$/i;
 
+  function normalizarEtiqueta(t){
+    return String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9ñ ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  // Según el nombre escrito antes de los dos puntos, devuelve qué es (o null si no es una palabra clave)
+  function tipoDeEtiqueta(etiqueta){
+    const e = normalizarEtiqueta(etiqueta).replace(/ \d+( \d+)*$/, '');
+    if (e === 'modulo') return 'modulo';
+    if (e === 'tema') return 'tema';
+    if (e === 'subtema') return 'subtema';
+    if (e === 'imagen' || e === 'foto') return 'imagen';
+    if (e === 'video') return 'video';
+    if (/^(pregunta|preguntas|examen)( del| de)?( examen)? (final|finales)( del curso)?$/.test(e) || /^preguntas? del curso$/.test(e)) return 'pregunta_final';
+    if (/^(pregunta|preguntas|examen)( del| de)?( examen)?( del)? modulo$/.test(e)) return 'pregunta_modulo';
+    if (/^(pregunta|preguntas)( del| de)? (tema|retroalimentacion)( del tema)?$/.test(e) || /^retroalimentacion( del tema)?$/.test(e)) return 'pregunta_tema';
+    if (e === 'pregunta' || e === 'preguntas') return 'pregunta';
+    if (/^(pregunta|preguntas)( de)? reflexi(on|ones|va|vas)$/.test(e) || /^reflexi(on|ones)( del subtema)?$/.test(e) || /^actividad( de| reflexiva)? ?reflexi(on|va)$/.test(e) || e === 'para reflexionar' || e === 'reflexionar' || e === 'reflexiona') return 'reflexion';
+    if (/^actividad( de aprendizaje| practica| del tema)?$/.test(e)) return 'actividad';
+    return null;
+  }
+
   function limpiarLineaMarca(linea){
-    let l = String(linea).replace(/\*\*|__/g, '').trim();
-    // "## MÓDULO 1: x" o "- TEMA 1: x" (formatos de otras herramientas) también se aceptan
-    const sinAdorno = l.replace(/^(?:#{1,6}\s*|[-•*]\s+)/, '');
-    if (/^(?:m[oó]dulo|tema|subtema|pregunta|reflexi[oó]n|actividad)\b/i.test(sinAdorno)) l = sinAdorno;
-    return l.trim();
+    // quita adornos al inicio (#, viñetas, emojis, comillas) y las negritas, para reconocer "## MÓDULO 1: x" o "💭 Reflexión: x"
+    return String(linea).replace(/\*\*|__/g, '').replace(/^[^\p{L}\p{N}¿¡]+/u, '').trim();
   }
 
   function detectarMarca(linea){
     const l = limpiarLineaMarca(linea);
-    if (!l || l.length > 600) return null;
-    let m = l.match(RE_MARCA);
-    if (m) {
-      let tipo = normalizarClave(m[1]);
-      if (tipo === 'foto') tipo = 'imagen';
-      if (tipo === 'video') tipo = 'video';
-      return { tipo, valor: (m[3] || '').trim() };
-    }
+    if (!l || l.length > 700) return null;
+    let m = l.match(RE_ETIQUETA);
+    if (m) { const t = tipoDeEtiqueta(m[1]); if (t) return { tipo: t, valor: m[2].trim() }; }
     if (l.length <= 140) {
       m = l.match(RE_MARCA_NUM);
-      if (m) return { tipo: normalizarClave(m[1]), valor: (m[3] || '').trim() };
+      if (m) return { tipo: normalizarEtiqueta(m[1]), valor: (m[3] || '').trim() };
+    }
+    // línea sola con solo el nombre (por ejemplo el título "Pregunta de reflexión")
+    if (l.length <= 45) {
+      const t = tipoDeEtiqueta(l);
+      if (t && ['reflexion', 'actividad', 'pregunta_tema', 'pregunta_modulo', 'pregunta_final'].includes(t)) return { tipo: t, valor: '' };
     }
     return null;
   }
 
-  // ----- Repartir el texto en bloques (pantallas) -----
+  // ----- Repartir el texto en pantallas del mismo tamaño -----
   function repartirParrafos(texto){
     const limpio = String(texto).replace(/^[ \t]*-{3,}[ \t]*$/gm, '\n\n---\n\n');
     let trozos = limpio.split(/\n\s*\n/).map(t => t.trim()).filter(Boolean);
@@ -4739,26 +4935,54 @@ RESPUESTA: C
     return trozos;
   }
 
-  function agruparParrafos(parrafos, maxChars){
-    if (!maxChars) return parrafos.slice();
-    const salida = [];
-    let actual = '';
-    parrafos.forEach(p => {
-      if (!actual) { actual = p; return; }
-      if ((actual.length + p.length + 2) > maxChars) { salida.push(actual); actual = p; }
-      else actual += '\n\n' + p;
+  const RE_PARRAFO_ESPECIAL = /^\s*(?:[•\-*·]|\d+[.)])\s+/;
+
+  // Si un párrafo es larguísimo, se parte por frases para que ninguna pantalla quede enorme
+  function dividirParrafoLargo(p, max){
+    if (p.length <= max * 1.3 || RE_PARRAFO_ESPECIAL.test(p) || p.includes(' | ')) return [p];
+    const frases = p.match(/[^.!?…]+[.!?…]+["”')\]]*\s*|[^.!?…]+$/g) || [p];
+    const piezas = [];
+    let act = '';
+    frases.forEach(f => {
+      if (act && (act + f).length > max) { piezas.push(act.trim()); act = f; }
+      else act += f;
     });
-    if (actual) salida.push(actual);
+    if (act.trim()) piezas.push(act.trim());
+    return piezas;
+  }
+
+  // Reparte los párrafos en pantallas de tamaño parecido (en vez de llenar una y dejar la otra casi vacía)
+  function agruparParrafos(parrafos, objetivo){
+    if (!objetivo) return parrafos.slice();
+    if (objetivo >= 100000) return [parrafos.join('\n\n')];
+    const ps = parrafos.flatMap(p => dividirParrafoLargo(p, objetivo));
+    const total = ps.reduce((s, p) => s + p.length + 2, 0);
+    const n = Math.max(1, Math.round(total / objetivo));
+    const meta = total / n;
+    const salida = [];
+    let act = [];
+    let largo = 0;
+    ps.forEach(p => {
+      const l = p.length + 2;
+      if (act.length && salida.length < n - 1 && Math.abs(largo + l - meta) > Math.abs(largo - meta)) {
+        salida.push(act.join('\n\n')); act = []; largo = 0;
+      }
+      act.push(p); largo += l;
+    });
+    if (act.length) salida.push(act.join('\n\n'));
     return salida;
   }
 
   function analizarDocumentoCurso(texto, opciones){
-    const maxChars = (opciones && opciones.maxChars !== undefined) ? opciones.maxChars : 1100;
+    const objetivo = (opciones && opciones.maxChars !== undefined) ? opciones.maxChars : 1000;
     const lineas = String(texto || '').replace(/\r\n?/g, '\n').split('\n');
     const modulos = [];
+    const preguntasFinal = [];
+    const finalRef = { preguntas: preguntasFinal };
     const avisos = [];
     let mod = null, tema = null, sub = null;
     let destino = null; // dónde se está acumulando texto: {tipo, ref}
+    let ctxPregunta = null; // qué tipo de preguntas se están escribiendo (para "PREGUNTA:" sin más)
     let buffer = [];
     let mediosAntesDelModulo = 0;
     let pendientes = 0;
@@ -4775,7 +4999,7 @@ RESPUESTA: C
       let acumulado = [];
       const cerrar = () => {
         if (!acumulado.length) return;
-        agruparParrafos(acumulado, maxChars).forEach(t => ref.bloques.push({ tipo: 'texto', contenido: t }));
+        agruparParrafos(acumulado, objetivo).forEach(t => ref.bloques.push({ tipo: 'texto', contenido: t }));
         acumulado = [];
       };
       repartirParrafos(texto).forEach(p => {
@@ -4784,6 +5008,9 @@ RESPUESTA: C
         if (esUrlSola(unico)) {
           if (esEnlaceVideo(unico)) { cerrar(); ref.bloques.push({ tipo: 'video', contenido: unico }); return; }
           if (esEnlaceImagen(unico)) { cerrar(); ref.bloques.push({ tipo: 'imagen', contenido: unico }); return; }
+        }
+        if (/^\W*(?:preguntas?\s+(?:de\s+)?reflexi|reflexi[oó]n|reflexionemos|para reflexionar)/i.test(unico)) {
+          avisos.push(`En ${contexto()} hay una línea que parece una reflexión pero no se reconoció: «${unico.slice(0, 60)}…». Escríbela así: REFLEXIÓN: tu pregunta.`);
         }
         acumulado.push(p);
       });
@@ -4800,7 +5027,13 @@ RESPUESTA: C
         else destino.ref.preguntas.push(r.pregunta);
         return;
       }
-      if (destino.tipo === 'reflexion' || destino.tipo === 'actividad') {
+      if (destino.tipo === 'reflexion') {
+        const r = destino.ref;
+        const i = r.items.length - 1;
+        r.items[i] = (r.items[i] ? r.items[i] + '\n\n' : '') + t;
+        return;
+      }
+      if (destino.tipo === 'actividad') {
         destino.ref.enunciado = (destino.ref.enunciado ? destino.ref.enunciado + '\n\n' : '') + t;
         return;
       }
@@ -4817,7 +5050,7 @@ RESPUESTA: C
         const token = v.toLowerCase();
         if (/^img-\d+$/.test(token)) {
           if (importImagenes[token]) ref.bloques.push({ tipo: 'imagen', contenido: token });
-          else { avisos.push(`Una imagen de ${enSitio} ya no está en memoria (se cerró o recargó la página). Vuelve a subir el documento.`); }
+          else avisos.push(`Una imagen de ${enSitio} ya no está en memoria (se cerró o recargó la página). Vuelve a subir el documento.`);
         } else if (esUrlSola(v)) {
           ref.bloques.push({ tipo: 'imagen', contenido: v });
         } else {
@@ -4837,37 +5070,44 @@ RESPUESTA: C
       }
     }
 
+    const NOMBRE_PREGUNTA = { pregunta_final: 'PREGUNTA FINAL', pregunta_modulo: 'PREGUNTA MÓDULO', pregunta_tema: 'PREGUNTA TEMA' };
+
     lineas.forEach((linea, i) => {
       const mk = detectarMarca(linea);
       if (!mk) { buffer.push(linea); return; }
       vaciar();
-      const tipo = mk.tipo;
+      let tipo = mk.tipo;
       const valor = mk.valor;
       if (tipo === 'imagen' || tipo === 'video') {
         agregarMedio(tipo, valor);
       } else if (tipo.startsWith('pregunta')) {
-        const paraModulo = tipo.includes('modulo');
-        const duenio = paraModulo ? mod : tema;
-        if (!duenio) { avisos.push(`Línea ${i + 1}: PREGUNTA ${paraModulo ? 'MÓDULO' : 'TEMA'} sin ${paraModulo ? 'MÓDULO' : 'TEMA'} previo; se ignoró.`); destino = null; return; }
+        if (tipo === 'pregunta') tipo = ctxPregunta || (tema ? 'pregunta_tema' : 'pregunta_modulo');
+        ctxPregunta = tipo;
+        const duenio = tipo === 'pregunta_final' ? finalRef : (tipo === 'pregunta_modulo' ? mod : tema);
+        if (!duenio) {
+          avisos.push(`Línea ${i + 1}: ${NOMBRE_PREGUNTA[tipo]} sin ${tipo === 'pregunta_modulo' ? 'MÓDULO' : 'TEMA'} previo; se ignoró.`);
+          destino = null; return;
+        }
         destino = { tipo: 'pregunta', ref: duenio };
         if (valor) buffer.push(valor);
       } else if (tipo === 'modulo') {
         if (!valor) avisos.push(`Línea ${i + 1}: el MÓDULO no tiene nombre.`);
         mod = { nombre: valor || 'Módulo sin nombre', bloques: [], preguntas: [], temas: [] };
-        modulos.push(mod); tema = null; sub = null;
+        modulos.push(mod); tema = null; sub = null; ctxPregunta = null;
         destino = { tipo: 'bloques', ref: mod };
       } else if (tipo === 'tema') {
         if (!mod) { avisos.push(`Línea ${i + 1}: hay un TEMA antes de cualquier MÓDULO; se ignoró.`); destino = null; return; }
         tema = { nombre: valor || 'Tema sin nombre', bloques: [], preguntas: [], actividad: { enunciado: '' }, subtemas: [] };
-        mod.temas.push(tema); sub = null;
+        mod.temas.push(tema); sub = null; ctxPregunta = null;
         destino = { tipo: 'bloques', ref: tema };
       } else if (tipo === 'subtema') {
         if (!tema) { avisos.push(`Línea ${i + 1}: hay un SUBTEMA antes de cualquier TEMA; se ignoró.`); destino = null; return; }
-        sub = { nombre: valor || 'Subtema sin nombre', bloques: [], reflexion: { enunciado: '' } };
+        sub = { nombre: valor || 'Subtema sin nombre', bloques: [], reflexion: { enunciado: '', items: [] } };
         tema.subtemas.push(sub);
         destino = { tipo: 'bloques', ref: sub };
-      } else if (tipo.startsWith('reflexion')) {
+      } else if (tipo === 'reflexion') {
         if (!sub) { avisos.push(`Línea ${i + 1}: REFLEXIÓN fuera de un SUBTEMA; se ignoró.`); destino = null; return; }
+        sub.reflexion.items.push('');
         destino = { tipo: 'reflexion', ref: sub.reflexion };
         if (valor) buffer.push(valor);
       } else if (tipo === 'actividad') {
@@ -4878,9 +5118,17 @@ RESPUESTA: C
     });
     vaciar();
 
+    // Varias reflexiones en un mismo subtema: se numeran para que el estudiante responda cada una por separado
+    const cierraReflexion = (r) => {
+      const items = r.items.map(t => t.replace(/\s*\n+\s*/g, ' ').trim()).filter(Boolean);
+      r.enunciado = items.length > 1 ? items.map((t, k) => `${k + 1}. ${t.replace(/^\d+[.)]\s+/, '')}`).join('\n') : (items[0] || '');
+      r.cantidad = items.length;
+    };
+    modulos.forEach(mo => mo.temas.forEach(te => te.subtemas.forEach(su => cierraReflexion(su.reflexion))));
+
     if (mediosAntesDelModulo) avisos.unshift(`Se ignoraron ${mediosAntesDelModulo} imagen(es) o video(s) que estaban antes del primer MÓDULO (por ejemplo, una portada).`);
 
-    const resumen = { modulos: modulos.length, temas: 0, subtemas: 0, textos: 0, imagenes: 0, videos: 0, reflexiones: 0, actividades: 0, preguntas: 0, pendientes };
+    const resumen = { modulos: modulos.length, temas: 0, subtemas: 0, textos: 0, imagenes: 0, videos: 0, reflexiones: 0, actividades: 0, preguntas: 0, preguntasModulo: 0, preguntasTema: 0, preguntasFinal: preguntasFinal.length, pendientes };
     const contar = (ref) => ref.bloques.forEach(b => {
       if (b.tipo === 'imagen') resumen.imagenes++;
       else if (b.tipo === 'video') resumen.videos++;
@@ -4888,23 +5136,49 @@ RESPUESTA: C
     });
     modulos.forEach(mo => {
       contar(mo);
-      resumen.preguntas += mo.preguntas.length;
+      resumen.preguntasModulo += mo.preguntas.length;
       mo.temas.forEach(te => {
         resumen.temas++;
         contar(te);
-        resumen.preguntas += te.preguntas.length;
+        resumen.preguntasTema += te.preguntas.length;
         if (te.actividad.enunciado) resumen.actividades++;
         te.subtemas.forEach(su => {
           resumen.subtemas++;
           contar(su);
-          if (su.reflexion.enunciado) resumen.reflexiones++;
+          resumen.reflexiones += su.reflexion.cantidad || 0;
         });
       });
     });
-    return { modulos, resumen, avisos };
+    resumen.preguntas = resumen.preguntasModulo + resumen.preguntasTema + resumen.preguntasFinal;
+    return { modulos, resumen, avisos, preguntasFinal };
   }
 
-  // ----- Convertir HTML (de Word o de una página) en texto con palabras clave -----
+  // ----- Informe de equilibrio: ¿hay temas o subtemas con mucho más (o mucho menos) contenido que el resto? -----
+  function contarPalabras(ref){
+    return ref.bloques.filter(b => b.tipo === 'texto').reduce((s, b) => s + (b.contenido.trim().split(/\s+/).length), 0);
+  }
+  function informeEquilibrio(modulos){
+    const filas = [];
+    modulos.forEach((mo, i) => mo.temas.forEach((te, j) => {
+      const subs = te.subtemas.map((su, k) => ({ nombre: `Subtema ${k + 1}: ${su.nombre}`, palabras: contarPalabras(su), pantallas: su.bloques.length }));
+      const palabras = contarPalabras(te) + subs.reduce((s, x) => s + x.palabras, 0);
+      filas.push({ nombre: `Módulo ${i + 1} › Tema ${j + 1}: ${te.nombre}`, palabras, subs });
+    }));
+    const mediana = (arr) => { const a = arr.filter(x => x > 0).sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] : 0; };
+    const medTema = mediana(filas.map(f => f.palabras));
+    const medSub = mediana(filas.flatMap(f => f.subs.map(s => s.palabras)));
+    const alertas = [];
+    filas.forEach(f => {
+      if (medTema && f.palabras < medTema * 0.5) alertas.push(`${f.nombre}: solo ${f.palabras} palabras (lo normal en tu curso ronda ${medTema}). Parece corto.`);
+      else if (medTema && f.palabras > medTema * 2) alertas.push(`${f.nombre}: ${f.palabras} palabras, más del doble de lo normal (${medTema}). Conviene dividirlo en dos temas.`);
+      f.subs.forEach(s => {
+        if (medSub && s.palabras === 0) alertas.push(`${f.nombre} › ${s.nombre}: no tiene texto.`);
+        else if (medSub && s.palabras > medSub * 2.5) alertas.push(`${f.nombre} › ${s.nombre}: ${s.palabras} palabras, mucho más que el resto (${medSub}).`);
+      });
+    });
+    return { filas, medTema, medSub, alertas };
+  }
+
   function htmlACursoTexto(html, avisosExternos){
     const avisos = avisosExternos || [];
     const notas = [];
@@ -5047,7 +5321,8 @@ RESPUESTA: C
       const m = detectarMarca(l);
       return m && (m.tipo === 'modulo' || m.tipo === 'tema' || m.tipo === 'subtema');
     }));
-    const niveles = Array.from(new Set(items.filter(it => it.t === 'h').map(it => it.n))).sort((a, b) => a - b);
+    const esMarcaNoEstructural = (txt) => { const m = detectarMarca(txt); return !!m && !['modulo', 'tema', 'subtema', 'imagen', 'video'].includes(m.tipo); };
+    const niveles = Array.from(new Set(items.filter(it => it.t === 'h' && !esMarcaNoEstructural(it.texto)).map(it => it.n))).sort((a, b) => a - b);
     const nombresNivel = ['MÓDULO', 'TEMA', 'SUBTEMA'];
     const contadores = [0, 0, 0];
 
@@ -5066,7 +5341,9 @@ RESPUESTA: C
       else if (it.t === 'img') salida.push('IMAGEN: ' + it.valor);
       else if (it.t === 'video') salida.push('VIDEO: ' + it.valor);
       else if (it.t === 'h') {
-        if (hayMarcas) {
+        if (esMarcaNoEstructural(it.texto)) {
+          salida.push(it.texto);
+        } else if (hayMarcas) {
           salida.push(detectarMarca(it.texto) ? it.texto : '**' + it.texto + '**');
         } else {
           const idx = niveles.indexOf(it.n);
@@ -5439,7 +5716,15 @@ Texto de información del tema (opcional).
 SUBTEMA 1: Nombre del primer subtema
 Primer párrafo del contenido. Escribe con frases claras y párrafos de 3 a 6 líneas.
 
-Segundo párrafo del contenido. Los párrafos seguidos se agrupan en una misma pantalla.
+Segundo párrafo del contenido. Los párrafos seguidos se reparten en pantallas de tamaño parecido.
+
+Importante: así se escribe un recuadro destacado. También sirven Recuerda:, Ejemplo:, Nota:, Atención:, Dato curioso:, Consejo:, Definición: y Clave:.
+
+- Las líneas que empiezan con guion se ven como lista
+- Otro elemento de la lista
+
+1. Las líneas numeradas se ven como pasos
+2. Segundo paso
 
 IMAGEN: PENDIENTE - descripción de la imagen que irá en este lugar
 
@@ -5452,6 +5737,7 @@ VIDEO: PENDIENTE - aquí va el enlace de YouTube o de Google Drive
 La línea de arriba (tres guiones) hace que este texto empiece en una pantalla nueva.
 
 REFLEXIÓN: ¿Cuál fue la idea más importante de este subtema y cómo la aplicarías en tu trabajo diario?
+REFLEXIÓN: Si hay más de una reflexión en el subtema, cada una tendrá su propia caja de respuesta.
 
 SUBTEMA 2: Nombre del segundo subtema
 Contenido del segundo subtema.
@@ -5460,7 +5746,7 @@ REFLEXIÓN: Pregunta de reflexión del segundo subtema.
 
 ACTIVIDAD: Elabora un resumen de una página sobre lo visto en este tema y súbelo a Google Drive, o escríbelo aquí mismo.
 
-PREGUNTA TEMA: Pregunta de práctica del tema (no lleva nota).
+PREGUNTA TEMA: Pregunta de retroalimentación del tema (repaso, no lleva nota). También puedes escribir RETROALIMENTACIÓN: en lugar de PREGUNTA TEMA:
 A) Primera opción
 B) Segunda opción
 C) Tercera opción
@@ -5489,6 +5775,13 @@ TEMA 1: Primer tema del segundo módulo
 
 SUBTEMA 1: Primer subtema
 Contenido del subtema.
+
+PREGUNTA FINAL: Pregunta del examen final del curso (pon estas al final de todo el documento; lleva nota).
+A) Primera opción
+B) Segunda opción
+C) Tercera opción
+D) Cuarta opción
+RESPUESTA: A
 `;
 
   const IMPORT_INSTRUCCIONES_IA = `INSTRUCCIONES PARA LA IA: ORGANIZAR UN CURSO PARA EL AULA VIRTUAL IMASEVI
@@ -5499,14 +5792,15 @@ REGLAS DE FORMATO (obligatorias)
 1. Devuelve SOLO el curso ya organizado, dentro de UN único bloque de código (texto plano), sin saludos ni explicaciones antes o después.
 2. Jerarquía: MÓDULO > TEMA > SUBTEMA. Cada título va en su propia línea, así: "MÓDULO 1: Nombre", "TEMA 1: Nombre", "SUBTEMA 1: Nombre". La palabra clave va en MAYÚSCULAS, seguida del número y dos puntos. La numeración de TEMA se reinicia en cada módulo, y la de SUBTEMA en cada tema.
 3. El texto que va debajo de un título es su contenido. Separa los párrafos con una línea en blanco. Párrafos de 3 a 6 líneas, con lenguaje claro y directo. Cada SUBTEMA debe tener entre 2 y 6 párrafos.
-4. No uses asteriscos, almohadillas (#), negritas, tablas ni emojis: solo texto plano. Si necesitas una lista, escribe cada elemento en una línea que empiece con "- ".
+4. No uses asteriscos, almohadillas (#), negritas, tablas ni emojis: solo texto plano. Si necesitas una lista, escribe cada elemento en una línea que empiece con "- " (o numerada "1. ", "2. " si son pasos). Para destacar una idea escribe un párrafo que empiece con "Importante:", "Recuerda:", "Ejemplo:", "Nota:", "Atención:", "Dato curioso:", "Consejo:", "Definición:" o "Clave:" (la plataforma lo mostrará como un recuadro de color). Úsalos con moderación: 1 o 2 por subtema.
 5. Conserva TODA la información importante del material (cifras, normas, definiciones, ejemplos). Puedes ordenar, corregir la redacción y quitar repeticiones, pero NO inventes datos ni agregues contenido que no esté en el material.
-6. REFLEXIÓN: al final de cada subtema escribe una línea "REFLEXIÓN: ..." con una pregunta abierta que haga pensar al estudiante (solo una por subtema).
+6. REFLEXIÓN: al final de cada subtema escribe una línea "REFLEXIÓN: ..." con una pregunta abierta que haga pensar al estudiante (1 o 2 por subtema; cada una en su propia línea que empiece con "REFLEXIÓN:").
 7. ACTIVIDAD: al final de cada tema (después de sus subtemas) escribe "ACTIVIDAD: ..." con una consigna práctica (solo una por tema).
-8. PREGUNTA TEMA: son preguntas de práctica, sin nota. Escribe de 3 a 5 por tema, después de la ACTIVIDAD.
+8. PREGUNTA TEMA: son las preguntas de retroalimentación (repaso, sin nota). Escribe de 3 a 5 por tema, después de la ACTIVIDAD.
 9. PREGUNTA MÓDULO: son las preguntas del examen del módulo (con nota). Escribe de 10 a 20 por módulo, al final del módulo, después del último tema.
 10. Preguntas de opción múltiple: una línea "PREGUNTA TEMA: enunciado" (o "PREGUNTA MÓDULO: enunciado"), luego exactamente 4 opciones, cada una en su línea ("A) ...", "B) ...", "C) ...", "D) ..."), y al final "RESPUESTA: B" (la letra correcta). Reparte las respuestas correctas entre A, B, C y D. Para verdadero o falso: la línea de la pregunta y luego "RESPUESTA: Verdadero" o "RESPUESTA: Falso", sin opciones.
 11. Las preguntas deben basarse únicamente en el material que te di.
+11b. PREGUNTA FINAL: son las preguntas del examen final del curso (con nota). Escríbelas todas al final del documento, después del último módulo, con el mismo formato (enunciado, opciones y RESPUESTA). Escribe entre 20 y 40, repartidas entre todos los módulos.
 12. IMÁGENES: tú no puedes ver las imágenes del material. Donde el material tenga una imagen, escribe en una línea aparte: "IMAGEN: PENDIENTE - descripción breve". Si yo te doy el enlace de una imagen, escribe "IMAGEN: enlace".
 13. VIDEOS: donde deba ir un video escribe en una línea aparte: "VIDEO: enlace" (solo de YouTube o de Google Drive). Si no te di enlace, escribe "VIDEO: PENDIENTE - descripción breve".
 14. Haz preguntas solo si el material es tan escaso que no alcanza para armar ni un módulo; en cualquier otro caso, entrega el curso directamente.
@@ -5548,7 +5842,7 @@ MATERIAL DEL CURSO (aquí empieza; pega el material debajo de esta línea):
     return { total: tokens.length, fallidas, tokens };
   }
 
-  async function guardarDocumentoCurso(cursoId, modulos, onProgreso, onImagenes){
+  async function guardarDocumentoCurso(cursoId, modulos, onProgreso, onImagenes, preguntasFinal){
     // 1) Primero se suben las imágenes. Si alguna falla, no se guarda nada (así no queda un curso a medias).
     const subida = await subirImagenesPendientes(modulos, onImagenes);
     if (subida.fallidas.size) { const e = new Error('imagenes'); e.fallidas = subida.fallidas.size; throw e; }
@@ -5591,6 +5885,10 @@ MATERIAL DEL CURSO (aquí empieza; pega el material debajo de esta línea):
           }
         });
       });
+    });
+
+    (preguntasFinal || []).forEach(pg => {
+      operaciones.push([doc(collection(db, 'preguntas')), { nivel: 'curso', nivelId: cursoId, cursoId, ...pg, creado: ahora() }]);
     });
 
     const TAM = 400;
@@ -5641,13 +5939,155 @@ MATERIAL DEL CURSO (aquí empieza; pega el material debajo de esta línea):
                 ${te.bloques.length ? vistaPreviaBloques(te) : ''}
                 ${te.subtemas.map((su, k) => `
                   <details style="margin-top:4px;">
-                    <summary style="cursor:pointer;">Subtema ${k + 1}: ${escaparHtmlImp(su.nombre)} <span style="color:#8493ab;">(${resumenBloques(su) || 'sin contenido'}${su.reflexion.enunciado ? ' · reflexión' : ''})</span></summary>
-                    <div style="margin:4px 0 4px 12px; color:var(--ink-soft);">${vistaPreviaBloques(su) || '<span style="color:#8493ab;">Sin contenido.</span>'}</div>
+                    <summary style="cursor:pointer;">Subtema ${k + 1}: ${escaparHtmlImp(su.nombre)} <span style="color:#8493ab;">(${resumenBloques(su) || 'sin contenido'}${su.reflexion.enunciado ? ' · 💭 ' + su.reflexion.cantidad + ' reflexión' : ''} · ${contarPalabras(su)} palabras)</span></summary>
+                    <div style="margin:4px 0 4px 12px; color:var(--ink-soft);">${vistaPreviaBloques(su) || '<span style="color:#8493ab;">Sin contenido.</span>'}${su.reflexion.enunciado ? `<div style="margin:5px 0; padding:6px 10px; background:#fff7ed; border-radius:10px; color:#9a3412;">💭 ${escaparHtmlImp(su.reflexion.enunciado).replace(/\n/g, '<br>')}</div>` : ''}</div>
                   </details>`).join('')}
               </div>
             </details>`).join('')}
         </div>
       </details>`).join('');
+  }
+
+
+  // ----- Modo "solo evaluaciones": agrega preguntas a un curso que ya existe -----
+  async function cargarEstructuraExistente(cursoId){
+    const [mSnap, tSnap] = await Promise.all([
+      getDocs(query(collection(db, 'modulos'), where('cursoId', '==', cursoId))),
+      getDocs(query(collection(db, 'temas'), where('cursoId', '==', cursoId)))
+    ]);
+    const mods = mSnap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.orden || 0) - (b.orden || 0));
+    const temas = tSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    mods.forEach(m => { m.temas = temas.filter(t => t.moduloId === m.id).sort((a, b) => (a.orden || 0) - (b.orden || 0)); });
+    return mods;
+  }
+
+  function nombreNormalizado(t){
+    return normalizarEtiqueta(String(t || '').replace(/^\s*(m[oó]dulo|tema)\s*\d+\s*[:.\-–—)]?\s*/i, ''));
+  }
+
+  // Une lo que trae el documento con lo que ya existe: primero por nombre, y si no coincide, por número de orden
+  function mapearEvaluaciones(modulosDoc, existentes){
+    const usados = new Set();
+    const buscar = (lista, nombre, idx) => {
+      const n = nombreNormalizado(nombre);
+      let x = lista.find(e => !usados.has(e.id) && n && nombreNormalizado(e.nombre) === n);
+      if (!x && lista[idx] && !usados.has(lista[idx].id)) x = lista[idx];
+      if (x) usados.add(x.id);
+      return x || null;
+    };
+    return modulosDoc.map((mo, i) => {
+      const ex = buscar(existentes, mo.nombre, i);
+      const usadosTema = new Set();
+      const temas = mo.temas.map((te, j) => {
+        let et = null;
+        if (ex) {
+          const n = nombreNormalizado(te.nombre);
+          et = ex.temas.find(e => !usadosTema.has(e.id) && n && nombreNormalizado(e.nombre) === n) || (ex.temas[j] && !usadosTema.has(ex.temas[j].id) ? ex.temas[j] : null);
+          if (et) usadosTema.add(et.id);
+        }
+        return { doc: te, existente: et };
+      });
+      return { doc: mo, existente: ex, temas };
+    });
+  }
+
+  async function guardarSoloEvaluaciones(cursoId, mapa, preguntasFinal, reemplazar, onProgreso){
+    const operaciones = [];
+    const ahora = () => serverTimestamp();
+    mapa.forEach(m => {
+      if (m.existente) {
+        m.doc.preguntas.forEach(pg => operaciones.push(['set', doc(collection(db, 'preguntas')), { nivel: 'modulo', nivelId: m.existente.id, cursoId, ...pg, creado: ahora() }]));
+      }
+      m.temas.forEach(t => {
+        if (!t.existente) return;
+        t.doc.preguntas.forEach(pg => operaciones.push(['set', doc(collection(db, 'preguntas')), { nivel: 'tema', nivelId: t.existente.id, cursoId, ...pg, creado: ahora() }]));
+      });
+    });
+    preguntasFinal.forEach(pg => operaciones.push(['set', doc(collection(db, 'preguntas')), { nivel: 'curso', nivelId: cursoId, cursoId, ...pg, creado: ahora() }]));
+    const borrar = [];
+    if (reemplazar) {
+      // solo se borran las preguntas de los exámenes que traen preguntas nuevas en el documento
+      const conNuevas = new Set();
+      mapa.forEach(m => {
+        if (m.existente && m.doc.preguntas.length) conNuevas.add(m.existente.id);
+        m.temas.forEach(t => { if (t.existente && t.doc.preguntas.length) conNuevas.add(t.existente.id); });
+      });
+      if (preguntasFinal.length) conNuevas.add(cursoId);
+      const snap = await getDocs(query(collection(db, 'preguntas'), where('cursoId', '==', cursoId)));
+      snap.docs.forEach(d => { if (conNuevas.has(d.data().nivelId)) borrar.push(d.ref); });
+    }
+    const todas = [...borrar.map(r => ['del', r]), ...operaciones];
+    const TAM = 400;
+    for (let i = 0; i < todas.length; i += TAM) {
+      const lote = writeBatch(db);
+      todas.slice(i, i + TAM).forEach(op => { if (op[0] === 'del') lote.delete(op[1]); else lote.set(op[1], op[2]); });
+      await lote.commit();
+      if (onProgreso) onProgreso(Math.min(i + TAM, todas.length), todas.length);
+    }
+    return { nuevas: operaciones.length, borradas: borrar.length };
+  }
+
+  function vistaPreviaMapa(mapa, preguntasFinal){
+    const fila = (ok, txt) => `<div style="margin:2px 0; color:${ok ? '#047857' : '#b45309'};">${ok ? '✅' : '⚠️'} ${txt}</div>`;
+    let h = '';
+    mapa.forEach(m => {
+      if (m.doc.preguntas.length) h += fila(!!m.existente, `Examen del módulo «${escaparHtmlImp(m.doc.nombre)}» (${m.doc.preguntas.length} preguntas)` + (m.existente ? ` → módulo «${escaparHtmlImp(m.existente.nombre)}»` : ' → no se encontró ese módulo en el curso; se omite'));
+      m.temas.forEach(t => {
+        if (!t.doc.preguntas.length) return;
+        h += fila(!!t.existente, `Retroalimentación del tema «${escaparHtmlImp(t.doc.nombre)}» (${t.doc.preguntas.length} preguntas)` + (t.existente ? ` → tema «${escaparHtmlImp(t.existente.nombre)}»` : ' → no se encontró ese tema; se omite'));
+      });
+    });
+    if (preguntasFinal.length) h += fila(true, `Examen final del curso (${preguntasFinal.length} preguntas)`);
+    return h || '<div style="color:#b45309;">⚠️ El documento no trae preguntas.</div>';
+  }
+
+
+  // ----- Generar preguntas: arma un texto con el contenido del curso para pedirle a una IA que redacte los exámenes -----
+  async function armarPedidoDePreguntas(cursoId, cfg, onProgreso){
+    const mods = await cargarEstructuraExistente(cursoId);
+    const subSnap = await getDocs(query(collection(db, 'subtemas'), where('cursoId', '==', cursoId)));
+    const subs = subSnap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.orden || 0) - (b.orden || 0));
+    const textoDe = async (campo, id) => {
+      const s = await getDocs(query(collection(db, 'bloques'), where(campo, '==', id)));
+      return s.docs.map(d => d.data()).filter(b => b.tipo === 'texto').sort((a, b) => (a.orden || 0) - (b.orden || 0)).map(b => String(b.contenido).replace(/\*\*/g, '').trim()).join('\n\n');
+    };
+    let hechas = 0;
+    const total = mods.length + mods.reduce((s, m) => s + m.temas.length, 0) + subs.length;
+    const tick = () => { hechas++; if (onProgreso) onProgreso(hechas, total); };
+    let material = '';
+    for (let i = 0; i < mods.length; i++) {
+      const mo = mods[i];
+      material += `MÓDULO ${i + 1}: ${mo.nombre}\n\n` + (await textoDe('moduloId', mo.id)); tick();
+      for (let j = 0; j < mo.temas.length; j++) {
+        const te = mo.temas[j];
+        material += `\n\nTEMA ${j + 1}: ${te.nombre}\n\n` + (await textoDe('temaId', te.id)); tick();
+        for (const su of subs.filter(s => s.temaId === te.id)) {
+          material += `\n\nSUBTEMA: ${su.nombre}\n\n` + (await textoDe('subtemaId', su.id)); tick();
+        }
+      }
+      material += '\n\n';
+    }
+    const reglas = `INSTRUCCIONES PARA LA IA: CREAR LAS EVALUACIONES DE UN CURSO
+
+Al final de este mensaje está el contenido de un curso. Redacta las preguntas de evaluación SOLO con base en ese contenido (no inventes datos) y devuélvelas dentro de UN único bloque de código de texto plano, sin saludos ni explicaciones.
+
+CANTIDADES
+- ${cfg.tema} preguntas de RETROALIMENTACIÓN por cada TEMA (son de práctica, sin nota).
+- ${cfg.modulo} preguntas de EXAMEN por cada MÓDULO (llevan nota).
+- ${cfg.final} preguntas para el EXAMEN FINAL del curso, repartidas de forma equilibrada entre todos los módulos.
+
+FORMATO (obligatorio, una plataforma lo leerá automáticamente)
+1. Estructura: escribe "MÓDULO 1: nombre" y, debajo, sus preguntas; luego "TEMA 1: nombre" y sus preguntas. Usa EXACTAMENTE los mismos nombres y el mismo orden que el contenido de abajo. No repitas el contenido del curso.
+2. Pregunta de un tema: "PREGUNTA TEMA: enunciado". Pregunta de un módulo: "PREGUNTA MÓDULO: enunciado" (va debajo de la línea MÓDULO, antes del primer TEMA, o al final de ese módulo). Pregunta del examen final: "PREGUNTA FINAL: enunciado" (al final de todo el documento).
+3. Opción múltiple: después del enunciado, exactamente 4 opciones, cada una en su línea ("A) ...", "B) ...", "C) ...", "D) ..."), y la línea "RESPUESTA: B" (letra correcta). Reparte las respuestas correctas entre A, B, C y D. Los distractores deben ser plausibles.
+4. Verdadero o falso: el enunciado y luego "RESPUESTA: Verdadero" o "RESPUESTA: Falso", sin opciones.
+5. Deja una línea en blanco entre pregunta y pregunta. No uses asteriscos, almohadillas ni emojis.
+6. Mezcla preguntas de comprensión y de aplicación; evita "todas las anteriores".
+
+CONTENIDO DEL CURSO (aquí empieza):
+
+`;
+    return { texto: reglas + material.trim() + '\n', caracteres: material.length };
   }
 
   async function copiarTextoPortapapeles(t){
@@ -5695,6 +6135,28 @@ MATERIAL DEL CURSO (aquí empieza; pega el material debajo de esta línea):
         <div class="imp-copiado" style="display:none; font-size:12px; color:var(--teal); margin-top:6px;"></div>
       </details>
 
+      <details class="imp-gen" style="background:#fffbeb; border:1px solid #fde68a; border-radius:16px; padding:10px 14px; margin-bottom:12px;">
+        <summary style="cursor:pointer; font-weight:700; font-size:13px;">🧠 Crear las preguntas de los exámenes automáticamente con una IA (curso ya cargado)</summary>
+        <ol style="font-size:12.5px; line-height:1.65; margin:8px 0 8px 18px; padding:0; color:var(--ink-soft);">
+          <li>Elige <strong>cuántas preguntas</strong> quieres y pulsa <strong>"Copiar pedido para la IA"</strong>. La plataforma toma el texto de tu curso y arma el mensaje.</li>
+          <li>Pégalo en ChatGPT, Gemini o Claude. Te devolverá las preguntas ya escritas en el formato correcto.</li>
+          <li>Copia su respuesta, pulsa <strong>"Solo evaluaciones"</strong> aquí abajo y pégala en el cuadro "pegar aquí el texto". Revisa la vista previa y carga.</li>
+        </ol>
+        <div style="display:flex; flex-wrap:wrap; gap:12px; font-size:12px; color:var(--ink-soft); margin-bottom:8px;">
+          <label>Por cada tema <input type="number" class="gen-tema" min="0" max="20" value="4" style="width:60px; padding:5px 8px; border:1px solid var(--line); border-radius:8px;"></label>
+          <label>Por cada módulo <input type="number" class="gen-modulo" min="0" max="50" value="10" style="width:60px; padding:5px 8px; border:1px solid var(--line); border-radius:8px;"></label>
+          <label>Examen final <input type="number" class="gen-final" min="0" max="200" value="30" style="width:60px; padding:5px 8px; border:1px solid var(--line); border-radius:8px;"></label>
+        </div>
+        <button type="button" class="imp-gen-btn" style="${estiloBtn}">📋 Copiar pedido para la IA (con el contenido de mi curso)</button>
+        <div class="imp-gen-estado" style="display:none; font-size:12px; margin-top:6px;"></div>
+        <p style="font-size:11.5px; color:#8493ab; margin:8px 0 0; line-height:1.5;">Aviso: la plataforma no escribe las preguntas por sí sola (para eso se necesita una IA externa). Revisa siempre las preguntas antes de cargarlas. <strong>Cuántas preguntas ve cada estudiante en el examen final</strong> se ajusta en la pestaña de la fórmula del curso (máximo de preguntas del final): así puedes cargar 60 preguntas y que a cada estudiante le salgan 20 al azar.</p>
+      </details>
+
+      <div class="imp-modo" style="display:flex; gap:8px; flex-wrap:wrap; margin:4px 0 10px;">
+        <button type="button" data-modo="curso" class="imp-modo-btn" style="${estiloBtn}">📚 Curso completo</button>
+        <button type="button" data-modo="eval" class="imp-modo-btn" style="${estiloBtn}">📝 Solo evaluaciones (retroalimentación, exámenes de módulo y final)</button>
+      </div>
+      <div class="imp-modo-nota" style="font-size:12px; color:var(--ink-soft); line-height:1.55; margin-bottom:8px;"></div>
       <div style="font-size:12.5px; font-weight:700; color:var(--ink); margin:4px 0 6px;">1) Sube tus archivos</div>
       <label class="imp-zona" style="display:flex; flex-direction:column; align-items:center; gap:4px; padding:18px 12px; border:2px dashed #6ee7b7; border-radius:20px; background:#f8fffc; cursor:pointer; text-align:center;">
         <span style="font-size:26px;">📥</span>
@@ -5723,11 +6185,14 @@ MATERIAL DEL CURSO (aquí empieza; pega el material debajo de esta línea):
         <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:6px;">
           <label style="font-size:12px; color:var(--ink-soft); display:flex; align-items:center; gap:6px;">Dividir el texto en pantallas:
             <select class="imp-dividir" style="padding:6px 10px; font-size:12px; border-radius:999px;">
-              <option value="1100" selected>Agrupar párrafos (recomendado)</option>
+              <option value="700">Pantallas cortas</option>
+              <option value="1000" selected>Pantallas medianas (recomendado)</option>
+              <option value="1400">Pantallas largas</option>
               <option value="0">Un párrafo por pantalla</option>
               <option value="1000000">Todo el subtema en una pantalla</option>
             </select>
           </label>
+          <label class="imp-reemplazar-wrap" style="display:none; font-size:12px; color:var(--ink-soft); align-items:center; gap:6px;"><input type="checkbox" class="imp-reemplazar"> Reemplazar las preguntas que ya tengan esos exámenes</label>
           <button type="button" class="imp-cargar-btn" style="padding:10px 22px; border:none; border-radius:999px; background:var(--ink); color:#fff; font-size:13px; font-weight:800; cursor:pointer;">✅ Cargar al curso</button>
         </div>
       </div>
@@ -5752,6 +6217,24 @@ MATERIAL DEL CURSO (aquí empieza; pega el material debajo de esta línea):
     const textoWrap = panel.querySelector('.imp-texto-wrap');
     const copiado = panel.querySelector('.imp-copiado');
     let analisis = null;
+    let modo = 'curso';
+    let mapaEval = null;
+    const modoBtns = panel.querySelectorAll('.imp-modo-btn');
+    const modoNota = panel.querySelector('.imp-modo-nota');
+    const reemplazarWrap = panel.querySelector('.imp-reemplazar-wrap');
+    const reemplazarChk = panel.querySelector('.imp-reemplazar');
+    function pintarModo(){
+      modoBtns.forEach(b => {
+        const on = b.dataset.modo === modo;
+        b.style.background = on ? 'var(--ink)' : '#fff';
+        b.style.color = on ? '#fff' : 'var(--ink)';
+      });
+      modoNota.innerHTML = modo === 'curso'
+        ? 'Sube el curso completo: contenido, reflexiones, actividades y preguntas.'
+        : 'Sube un documento <strong>solo con evaluaciones</strong> sobre un curso que <strong>ya está cargado</strong>. Escribe en el documento <code>MÓDULO 1: nombre</code> y <code>TEMA 1: nombre</code> (igual que en el curso, o en el mismo orden) y debajo sus preguntas: <code>PREGUNTA TEMA:</code> = retroalimentación (sin nota), <code>PREGUNTA MÓDULO:</code> = examen del módulo (con nota), <code>PREGUNTA FINAL:</code> = examen final del curso.';
+      reemplazarWrap.style.display = modo === 'eval' ? 'flex' : 'none';
+    }
+    modoBtns.forEach(b => b.addEventListener('click', () => { modo = b.dataset.modo; pintarModo(); ocultarResultado(); if (texto.value.trim()) revisar(); }));
     let notasLectura = [];
     let avisosLectura = [];
 
@@ -5761,7 +6244,7 @@ MATERIAL DEL CURSO (aquí empieza; pega el material debajo de esta línea):
       estado.style.color = tipo === 'error' ? '#be123c' : tipo === 'ok' ? '#047857' : 'var(--ink-soft)';
       estado.textContent = msg;
     }
-    function ocultarResultado(){ analisis = null; resultado.style.display = 'none'; }
+    function ocultarResultado(){ analisis = null; mapaEval = null; resultado.style.display = 'none'; }
 
     texto.value = importBorradores[cursoId] || '';
     if (texto.value.trim()) textoWrap.open = true;
@@ -5775,23 +6258,39 @@ MATERIAL DEL CURSO (aquí empieza; pega el material debajo de esta línea):
       else { copiado.style.color = 'var(--danger)'; copiado.textContent = 'Tu navegador no permitió copiar. Se descargó un archivo con las instrucciones: ábrelo y copia su contenido.'; descargarTextoComoArchivo('instrucciones-para-la-IA-imasevi.txt', IMPORT_INSTRUCCIONES_IA); }
     });
 
-    function revisar(){
+    async function revisar(){
       if (!texto.value.trim()) { mostrarEstado('Primero sube un archivo o pega el texto del curso.', 'error'); return; }
       analisis = analizarDocumentoCurso(texto.value, { maxChars: Number(dividir.value) });
+      mapaEval = null;
       const r = analisis.resumen;
       resultado.style.display = 'block';
       const avisos = [...avisosLectura, ...analisis.avisos];
       const notasHtml = notasLectura.length ? `<div style="margin-top:6px; color:var(--ink-soft);">${notasLectura.map(n => 'ℹ️ ' + escaparHtmlImp(n)).join('<br>')}</div>` : '';
-      const avisosHtml = avisos.length ? `<div style="margin-top:6px; color:#b45309;">⚠️ Revisa:<br>${avisos.slice(0, 25).map(a => '• ' + escaparHtmlImp(a)).join('<br>')}${avisos.length > 25 ? `<br>… y ${avisos.length - 25} aviso(s) más.` : ''}</div>` : '';
-      if (r.modulos === 0) {
-        resumenEl.innerHTML = '⚠️ No se encontró ningún <strong>MÓDULO</strong>. Revisa que los títulos usen los estilos de título de Word, o que empiecen con la palabra clave y dos puntos, por ejemplo <code>MÓDULO 1: Nombre</code>. Si tu material está desordenado, usa la opción "🤖 Deja que una IA lo organice".' + notasHtml + avisosHtml;
+      const avisosHtml = () => avisos.length ? `<div style="margin-top:6px; color:#b45309;">⚠️ Revisa:<br>${avisos.slice(0, 25).map(a => '• ' + escaparHtmlImp(a)).join('<br>')}${avisos.length > 25 ? `<br>… y ${avisos.length - 25} aviso(s) más.` : ''}</div>` : '';
+      if (r.modulos === 0 && !(modo === 'eval' && r.preguntasFinal)) {
+        resumenEl.innerHTML = '⚠️ No se encontró ningún <strong>MÓDULO</strong>. Revisa que los títulos usen los estilos de título de Word, o que empiecen con la palabra clave y dos puntos, por ejemplo <code>MÓDULO 1: Nombre</code>. Si tu material es un texto corrido sin títulos, pídele a una IA que lo organice con las instrucciones de arriba.' + avisosHtml();
         cargarBtn.style.display = 'none';
         return;
       }
       cargarBtn.style.display = 'inline-block';
+      if (modo === 'eval') {
+        resumenEl.innerHTML = '<div>Buscando los módulos y temas de tu curso…</div>';
+        let existentes = [];
+        try { existentes = await cargarEstructuraExistente(cursoId); } catch (e) { resumenEl.innerHTML = '⚠️ No se pudo leer el curso. Revisa tu conexión.'; cargarBtn.style.display = 'none'; return; }
+        mapaEval = mapearEvaluaciones(analisis.modulos, existentes);
+        resumenEl.innerHTML =
+          `<div><strong>Esto se va a agregar:</strong> ${r.preguntasModulo} pregunta(s) de módulo · ${r.preguntasTema} de retroalimentación · ${r.preguntasFinal} de examen final</div>` +
+          `<div style="margin-top:6px;">${vistaPreviaMapa(mapaEval, analisis.preguntasFinal)}</div>` + notasHtml + avisosHtml();
+        resultado.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        return;
+      }
+      const eq = informeEquilibrio(analisis.modulos);
+      const eqHtml = eq.alertas.length
+        ? `<div style="margin-top:6px; color:#b45309;">⚖️ Equilibrio del contenido:<br>${eq.alertas.slice(0, 12).map(a => '• ' + escaparHtmlImp(a)).join('<br>')}</div>`
+        : (eq.filas.length ? '<div style="margin-top:6px; color:#047857;">⚖️ Los temas tienen una cantidad de contenido pareja. 👍</div>' : '');
       resumenEl.innerHTML =
-        `<div><strong>Esto se va a cargar:</strong> ${r.modulos} módulo(s) · ${r.temas} tema(s) · ${r.subtemas} subtema(s) · ${r.textos} bloque(s) de texto · <strong>${r.imagenes} imagen(es)</strong> · <strong>${r.videos} video(s)</strong> · ${r.reflexiones} reflexión(es) · ${r.actividades} actividad(es) · ${r.preguntas} pregunta(s) de evaluación</div>` +
-        notasHtml + avisosHtml +
+        `<div><strong>Esto se va a cargar:</strong> ${r.modulos} módulo(s) · ${r.temas} tema(s) · ${r.subtemas} subtema(s) · ${r.textos} pantalla(s) de texto · <strong>${r.imagenes} imagen(es)</strong> · <strong>${r.videos} video(s)</strong> · ${r.reflexiones} reflexión(es) · ${r.actividades} actividad(es) · ${r.preguntasTema} pregunta(s) de retroalimentación · ${r.preguntasModulo} de examen de módulo · ${r.preguntasFinal} de examen final</div>` +
+        eqHtml + notasHtml + avisosHtml() +
         `<div style="margin-top:8px; font-size:11.5px; color:#8493ab;">Despliega cada módulo para comprobar el orden del contenido:</div>` +
         vistaPreviaEstructura(analisis.modulos);
       resultado.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -5833,7 +6332,24 @@ MATERIAL DEL CURSO (aquí empieza; pega el material debajo de esta línea):
     dividir.addEventListener('change', () => { if (texto.value.trim()) revisar(); });
 
     cargarBtn.addEventListener('click', async () => {
-      if (!analisis || analisis.resumen.modulos === 0) return;
+      if (!analisis) return;
+      if (modo === 'eval') {
+        if (!mapaEval) return;
+        const r = analisis.resumen;
+        if (!confirm(`Se agregarán preguntas a los exámenes de tu curso (${r.preguntasModulo} de módulo, ${r.preguntasTema} de retroalimentación, ${r.preguntasFinal} del examen final).` + (reemplazarChk.checked ? '\n\nSe BORRARÁN las preguntas anteriores de esos exámenes y se pondrán las nuevas.' : '\n\nLas preguntas que ya existan se conservan (se suman las nuevas).') + '\n\n¿Cargar ahora?')) return;
+        cargarBtn.disabled = true; revisarBtn.disabled = true;
+        mostrarEstado('Cargando las evaluaciones… no cierres esta pantalla.');
+        try {
+          const res = await guardarSoloEvaluaciones(cursoId, mapaEval, analisis.preguntasFinal, reemplazarChk.checked, (a, t) => mostrarEstado(`Guardando… ${a} de ${t}`));
+          mostrarEstado(`✅ Listo: se agregaron ${res.nuevas} pregunta(s)` + (res.borradas ? ` y se reemplazaron ${res.borradas} anteriores.` : '.') + ' Míralas en la pestaña "Evaluaciones".', 'ok');
+          texto.value = ''; importBorradores[cursoId] = '';
+          ocultarResultado();
+        } catch (err) {
+          mostrarEstado('No se pudo cargar completo. Revisa tu conexión y la pestaña "Evaluaciones" antes de volver a intentarlo, para no duplicar preguntas.', 'error');
+        } finally { cargarBtn.disabled = false; revisarBtn.disabled = false; }
+        return;
+      }
+      if (analisis.resumen.modulos === 0) return;
       const r = analisis.resumen;
       if (!confirm(`Se agregarán al curso ${r.modulos} módulo(s), ${r.temas} tema(s), ${r.subtemas} subtema(s), ${r.imagenes} imagen(es) y ${r.videos} video(s) con su contenido.\n\nSi ya cargaste este mismo documento antes, se duplicará.\n\n¿Cargar ahora?`)) return;
       cargarBtn.disabled = true; revisarBtn.disabled = true;
@@ -5842,7 +6358,8 @@ MATERIAL DEL CURSO (aquí empieza; pega el material debajo de esta línea):
         await guardarDocumentoCurso(
           cursoId, analisis.modulos,
           (hechas, total) => mostrarEstado(`Guardando el curso… ${hechas} de ${total}`),
-          (hechas, total) => mostrarEstado(`Subiendo imágenes… ${hechas} de ${total}`)
+          (hechas, total) => mostrarEstado(`Subiendo imágenes… ${hechas} de ${total}`),
+          analisis.preguntasFinal
         );
         mostrarEstado('✅ Listo: el curso fue cargado. Abre la pestaña "Módulos" para verlo.', 'ok');
         texto.value = ''; importBorradores[cursoId] = '';
@@ -5858,6 +6375,24 @@ MATERIAL DEL CURSO (aquí empieza; pega el material debajo de esta línea):
         cargarBtn.disabled = false; revisarBtn.disabled = false;
       }
     });
+    const genBtn = panel.querySelector('.imp-gen-btn');
+    const genEstado = panel.querySelector('.imp-gen-estado');
+    genBtn.addEventListener('click', async () => {
+      const num = (c, d) => { const v = parseInt(panel.querySelector(c).value, 10); return isNaN(v) ? d : Math.max(0, v); };
+      const cfg = { tema: num('.gen-tema', 4), modulo: num('.gen-modulo', 10), final: num('.gen-final', 30) };
+      genBtn.disabled = true; genEstado.style.display = 'block'; genEstado.style.color = 'var(--ink-soft)'; genEstado.textContent = 'Leyendo tu curso…';
+      try {
+        const r = await armarPedidoDePreguntas(cursoId, cfg, (a, t) => { genEstado.textContent = `Leyendo tu curso… ${a} de ${t}`; });
+        if (r.caracteres < 200) { genEstado.style.color = '#b45309'; genEstado.textContent = 'Este curso todavía no tiene contenido de texto. Cárgalo primero.'; return; }
+        const ok = await copiarTextoPortapapeles(r.texto);
+        if (!ok) descargarTextoComoArchivo('pedido-preguntas-ia.txt', r.texto);
+        genEstado.style.color = 'var(--teal)';
+        genEstado.textContent = (ok ? '✅ Copiado.' : '⬇️ Tu navegador no permitió copiar; se descargó un archivo con el pedido.') + ` Ahora pégalo en tu IA. (${Math.round(r.caracteres / 1000)} mil caracteres de contenido; si tu IA dice que es muy largo, haz el pedido por partes pegando un módulo a la vez.)`;
+      } catch (e) {
+        genEstado.style.color = 'var(--danger)'; genEstado.textContent = 'No se pudo leer el curso. Revisa tu conexión.';
+      } finally { genBtn.disabled = false; }
+    });
+    pintarModo();
   }
 
   // El encabezado guardado en "Impresión" debe ser solo de la institución. Si trae una línea
