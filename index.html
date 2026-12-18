@@ -856,6 +856,10 @@ div[style*="max-width:640px"][style*="box-shadow"], .ruta-hoja{
 .ex-opc[disabled]{ opacity:1 !important; color:var(--ink); cursor:default; }
 .ex-opc[disabled]:hover{ background:#fff; border-color:var(--line); }
 .ex-opc.ok[disabled]:hover{ background:#ecfdf5; border-color:#10b981; }
+@keyframes lecPulso{ 0%{ box-shadow:0 0 0 0 color-mix(in srgb, var(--acento) 55%, transparent);} 70%{ box-shadow:0 0 0 16px transparent;} 100%{ box-shadow:0 0 0 0 transparent;} }
+#contenidoSiguienteBtn.pulso{ animation:lecPulso 1.3s ease-out infinite; transform:scale(1.06); }
+.vid-sonido{ display:block; margin:12px auto 0; padding:14px 22px; border:none; border-radius:999px; background:#f59e0b; color:#fff; font-weight:800; font-size:15px; cursor:pointer; box-shadow:0 8px 20px rgba(245,158,11,.4); animation:lecPulso 1.4s ease-out infinite; }
+.vid-aviso{ text-align:center; font-size:13px; color:#51607d; margin:12px 0 0; line-height:1.5; }
 </style>
 </head>
 <body>
@@ -3270,6 +3274,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
     const posEnSub = contenidoFlat.slice(0, contenidoIndex + 1).filter(mismoSub).length;
     const metaHtml = `<div class="lec-meta"><span>Pantalla ${posEnSub} de ${pantallasSub.length}</span><span class="lec-dots">${pantallasSub.map((_, k) => `<i class="${k + 1 === posEnSub ? 'on' : (k + 1 < posEnSub ? 'hecho' : '')}"></i>`).join('')}</span></div>`;
     contenidoBody.classList.remove('lec-mode');
+    contenidoSiguienteBtn.classList.remove('pulso');
     if (esInicioDeSubtema && contenidoIndex > 0) mostrarAvisoToast('🎉 ¡Subtema completado! Sigue así.');
 
     if (item.bloque.tipo === 'video') {
@@ -3308,57 +3313,96 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
     contenidoBody.style.background = 'transparent';
     contenidoBody.style.boxShadow = 'none';
     contenidoBody.style.border = 'none';
-    contenidoSiguienteBtn.style.display = 'none';
 
     const esUltimo = contenidoIndex === contenidoFlat.length - 1;
     const textoContinuar = esUltimo ? 'Finalizar ✓' : 'Continuar →';
+    // El botón para seguir SIEMPRE está disponible: así nadie se queda atrapado si el video no termina (por ejemplo un Short que se repite)
+    contenidoSiguienteBtn.style.display = 'inline-block';
+    contenidoSiguienteBtn.textContent = textoContinuar;
+    contenidoSiguienteBtn.classList.remove('pulso');
 
     const youtubeId = extraerYoutubeId(url);
     const driveEmbed = extraerDriveEmbed(url);
+    const esShort = /youtube\.com\/shorts\//.test(url || '');
 
     if (youtubeId) {
+      // Los Shorts son verticales: se muestran en un marco vertical para que se vean completos
+      const marco = esShort
+        ? 'position:relative; width:min(100%, calc(72vh * 9 / 16)); aspect-ratio:9/16; margin:0 auto;'
+        : 'position:relative; padding-bottom:56.25%; height:0;';
       contenidoBody.innerHTML = `
-        <div style="position:relative; padding-bottom:56.25%; height:0; border-radius:12px; overflow:hidden; box-shadow:0 8px 24px rgba(22,35,61,0.15);">
+        <div style="${marco} border-radius:14px; overflow:hidden; background:#000; box-shadow:0 8px 24px rgba(22,35,61,0.15);">
           <div id="yt-player-holder" style="position:absolute; top:0; left:0; width:100%; height:100%;"></div>
         </div>
-        <p style="text-align:center; font-size:11.5px; color:#8493ab; margin:10px 0 0;">🔇 El video empieza en silencio, usa el ícono de sonido del reproductor para activarlo.</p>
+        <div id="vid-sonido-zona"></div>
+        <p class="vid-aviso" id="vid-aviso">▶️ Mira el video. Cuando termines, pulsa el botón <strong>${textoContinuar.replace(' →', '').replace(' ✓', '')}</strong> de abajo.</p>
       `;
-      crearReproductorYoutube(youtubeId, textoContinuar);
+      crearReproductorYoutube(youtubeId, textoContinuar, esShort);
     } else if (driveEmbed) {
       contenidoBody.innerHTML = `
-        <div style="position:relative; padding-bottom:56.25%; height:0; border-radius:12px; overflow:hidden; box-shadow:0 8px 24px rgba(22,35,61,0.15);">
-          <iframe src="${driveEmbed}" style="position:absolute; top:0; left:0; width:100%; height:100%; border:0;" allow="autoplay"></iframe>
-        </div>`;
-      // Google Drive no permite detectar cuándo termina el video, así que el botón
-      // para continuar se muestra de inmediato (no se puede condicionar al final).
-      contenidoSiguienteBtn.style.display = 'inline-block';
-      contenidoSiguienteBtn.textContent = textoContinuar;
+        <div style="position:relative; padding-bottom:56.25%; height:0; border-radius:14px; overflow:hidden; box-shadow:0 8px 24px rgba(22,35,61,0.15);">
+          <iframe src="${driveEmbed}" style="position:absolute; top:0; left:0; width:100%; height:100%; border:0;" allow="autoplay; fullscreen"></iframe>
+        </div>
+        <p class="vid-aviso">▶️ Pulsa el botón de reproducir del video. Cuando termines, pulsa <strong>${textoContinuar.replace(' →', '').replace(' ✓', '')}</strong>.</p>`;
     } else {
       contenidoBody.style.padding = '22px';
       contenidoBody.style.background = 'var(--paper-card)';
       contenidoBody.style.border = '1px solid var(--line)';
-      contenidoBody.innerHTML = '<span style="color:var(--danger);">Este enlace de video no se pudo reconocer (usa YouTube o Google Drive).</span>';
-      contenidoSiguienteBtn.style.display = 'inline-block';
-      contenidoSiguienteBtn.textContent = textoContinuar;
+      contenidoBody.innerHTML = '<span style="color:var(--danger);">Este video no se pudo mostrar. Puedes continuar con la lección.</span>';
     }
   }
 
-  async function crearReproductorYoutube(youtubeId, textoContinuar){
-    if (!ytApiListo) await ytApiListoPromise;
-    // Puede que el estudiante ya haya pasado a otro bloque mientras cargaba la API
-    if (!document.getElementById('yt-player-holder')) return;
+  function crearReproductorYoutube(youtubeId, textoContinuar, esShort){
+    const holder = document.getElementById('yt-player-holder');
+    if (!holder) return;
+    const zonaSonido = document.getElementById('vid-sonido-zona');
 
-    ytPlayerActual = new YT.Player('yt-player-holder', {
-      videoId: youtubeId,
-      playerVars: { autoplay: 1, mute: 1, rel: 0, playsinline: 1 },
-      events: {
-        onStateChange: (evento) => {
-          if (evento.data === YT.PlayerState.ENDED) {
-            contenidoSiguienteBtn.style.display = 'inline-block';
-            contenidoSiguienteBtn.textContent = textoContinuar;
+    // Plan B: si el reproductor de YouTube no carga en unos segundos (internet lento o bloqueado), se usa el video incrustado normal
+    let cargado = false;
+    const planB = () => {
+      if (cargado || !document.getElementById('yt-player-holder')) return;
+      cargado = true;
+      holder.innerHTML = `<iframe src="https://www.youtube.com/embed/${youtubeId}?autoplay=1&rel=0&playsinline=1" style="width:100%; height:100%; border:0;" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
+    };
+    const temporizador = setTimeout(planB, 7000);
+    const esperar = ytApiListo ? Promise.resolve() : ytApiListoPromise;
+    esperar.then(() => {
+      if (cargado || !document.getElementById('yt-player-holder')) return;
+      cargado = true; clearTimeout(temporizador);
+      const mostrarBotonSonido = () => {
+        if (!zonaSonido || zonaSonido.firstChild) return;
+        const bt = document.createElement('button');
+        bt.type = 'button'; bt.className = 'vid-sonido';
+        bt.textContent = '🔊 Toca aquí para activar el sonido';
+        bt.addEventListener('click', () => { try { ytPlayerActual.unMute(); ytPlayerActual.setVolume(100); ytPlayerActual.playVideo(); } catch (e) {} bt.remove(); });
+        zonaSonido.appendChild(bt);
+      };
+      ytPlayerActual = new YT.Player('yt-player-holder', {
+        videoId: youtubeId,
+        playerVars: { autoplay: 1, mute: 0, rel: 0, playsinline: 1, modestbranding: 1 },
+        events: {
+          onReady: (ev) => {
+            // Primero se intenta con sonido. Si el navegador lo bloquea, se inicia en silencio y se muestra un botón grande para activarlo.
+            try { ev.target.unMute(); ev.target.setVolume(100); ev.target.playVideo(); } catch (e) {}
+            setTimeout(() => {
+              try {
+                if (ev.target.getPlayerState() !== YT.PlayerState.PLAYING) { ev.target.mute(); ev.target.playVideo(); mostrarBotonSonido(); }
+              } catch (e) {}
+            }, 1500);
+          },
+          onAutoplayBlocked: () => { try { ytPlayerActual.mute(); ytPlayerActual.playVideo(); } catch (e) {} mostrarBotonSonido(); },
+          onStateChange: (evento) => {
+            if (evento.data === YT.PlayerState.PLAYING) {
+              try { if (ytPlayerActual.isMuted()) mostrarBotonSonido(); else if (zonaSonido) zonaSonido.innerHTML = ''; } catch (e) {}
+            }
+            if (evento.data === YT.PlayerState.ENDED) {
+              contenidoSiguienteBtn.classList.add('pulso');
+              const av = document.getElementById('vid-aviso');
+              if (av) av.innerHTML = '✅ ¡Video terminado! Pulsa <strong>' + textoContinuar.replace(' →', '').replace(' ✓', '') + '</strong> para seguir.';
+            }
           }
         }
-      }
+      });
     });
   }
 
