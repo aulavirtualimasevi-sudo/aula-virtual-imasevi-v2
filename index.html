@@ -4689,10 +4689,12 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
       const resultadosSnap = await getDocs(query(collection(db, 'examenesResultados'), where('cursoId', '==', cursoId)));
       const resultados = resultadosSnap.docs.map(d => d.data());
       const resultadosParaImprimir = [];
+      const espNotas = await cargarEsperados(cursoId);
+      const cursoConId = { id: cursoId, ...curso };
 
       panel.innerHTML = `
         <h5 style="margin:0 0 4px; font-size:13px; color:var(--ink);">📊 Notas de los estudiantes</h5>
-        <p style="font-size:11px; color:#8493ab; margin:0 0 10px;">Fórmula actual: Permanencia ${pesoPermanencia}% · Exámenes de Temas ${pesoTemas}% · Examen de Módulo ${pesoModulo}% · Examen Final ${pesoFinal}%, mínimo 70/100 para aprobar el curso.</p>
+        <p style="font-size:11px; color:#8493ab; margin:0 0 10px;">Fórmula actual: Permanencia ${pesoPermanencia}% · Retroalimentación de Temas ${pesoTemas}% · Exámenes de Módulo ${pesoModulo}% · Examen Final ${pesoFinal}%. La nota es la suma de los puntos de cada parte; con 70 o más de 100 el curso queda aprobado. Lo que el estudiante no presenta vale 0.</p>
       ` + estudiantes.map(est => {
           const propios = resultados.filter(r => r.uid === est.uid && r.calificado);
           const ordenNivel = { tema: 1, modulo: 2, curso: 3 };
@@ -4725,19 +4727,11 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
               `;
               }).join('');
 
-          const horasAcumuladas = ((est.tiempoPorCurso && est.tiempoPorCurso[cursoId]) || (est.cursoId === cursoId ? est.tiempoAcumuladoSegundos : 0) || 0) / 3600;
-          const permanenciaPct = Math.min(100, (horasAcumuladas / horasMinimas) * 100);
-          const temasPct = promedioPuntaje(resultados, est.uid, 'tema');
-          const moduloPct = promedioPuntaje(resultados, est.uid, 'modulo');
-          const finalPct = promedioPuntaje(resultados, est.uid, 'curso');
-
-          const notaFinal = Math.round(
-            (pesoPermanencia / 100) * permanenciaPct +
-            (pesoTemas / 100) * temasPct +
-            (pesoModulo / 100) * moduloPct +
-            (pesoFinal / 100) * finalPct
-          );
-          const aprobadoCurso = notaFinal >= 70;
+          const horasAcumuladas = ((est.tiempoPorCurso && est.tiempoPorCurso[cursoId]) || 0) / 3600;
+          const nc = calcularNotaCurso(curso, resultados.filter(r => r.uid === est.uid), horasAcumuladas * 3600, espNotas);
+          const permanenciaPct = nc.permanenciaPct, temasPct = nc.temasPct, moduloPct = nc.moduloPct, finalPct = nc.finalPct;
+          const notaFinal = nc.nota;
+          const aprobadoCurso = nc.aprobado;
 
           return `
             <div style="padding:10px; background:#fff; border:1px solid var(--line); border-radius:8px; margin-bottom:8px;">
@@ -4747,18 +4741,30 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
                   <div style="font-size:11.5px; color:#8493ab;">${est.tipoDocumento === 'pasaporte' ? 'Pasaporte' : 'Cédula'}: ${est.numeroDocumento || '-'}</div>
                 </div>
                 <div style="text-align:right;">
-                  <div style="font-size:16px; font-weight:700; color:${aprobadoCurso ? 'var(--teal)' : 'var(--danger)'};">${notaFinal}/100</div>
-                  <div style="font-size:11px; color:${aprobadoCurso ? 'var(--teal)' : 'var(--danger)'};">${aprobadoCurso ? 'Aprobó el curso' : 'Aún no aprueba'}</div>
+                  <div style="font-size:16px; font-weight:700; color:${aprobadoCurso ? 'var(--teal)' : 'var(--danger)'};">${fx(notaFinal)}/100</div>
+                  <div style="font-size:11px; color:${aprobadoCurso ? 'var(--teal)' : 'var(--danger)'};">${aprobadoCurso ? 'Aprobó el curso' : (nc.finalPresentado ? 'No aprobó el curso' : 'Aún en curso')}</div>
+                  <button type="button" class="informe-final-btn" data-uid="${est.uid}" style="margin-top:5px; background:var(--teal); color:#fff; border:none; border-radius:999px; padding:5px 12px; cursor:pointer; font-size:11.5px; font-weight:700; white-space:nowrap;" title="Informe de calificación final, en una hoja carta">📄 Informe final</button>
                 </div>
               </div>
               <div style="font-size:11px; color:#8493ab; margin-top:6px;">
-                Permanencia: ${Math.round(permanenciaPct)}% (${horasAcumuladas.toFixed(1)} de ${horasMinimas} h) · Temas: ${Math.round(temasPct)}% · Módulo: ${Math.round(moduloPct)}% · Final: ${Math.round(finalPct)}%
+                Permanencia: ${Math.round(permanenciaPct)}% (${horasAcumuladas.toFixed(1)} de ${horasMinimas} h) = ${fx(nc.puntos.perm)} pts · Temas: ${Math.round(temasPct)}% = ${fx(nc.puntos.temas)} pts · Módulos: ${Math.round(moduloPct)}% = ${fx(nc.puntos.modulo)} pts · Final: ${Math.round(finalPct)}% = ${fx(nc.puntos.final)} pts
               </div>
               <div style="margin-top:6px;">${filasHtml}</div>
             </div>
           `;
         }).join('');
 
+      panel.querySelectorAll('.informe-final-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const est = estudiantes.find(x => x.uid === btn.dataset.uid);
+          if (est) imprimirInformesFinales([{ curso: cursoConId, est, resultados }]);
+        });
+      });
+      const todosBtn = document.createElement('button');
+      todosBtn.type = 'button'; todosBtn.textContent = '📄 Informes finales de todos los estudiantes (una hoja cada uno)';
+      todosBtn.style.cssText = 'margin:0 0 10px; background:var(--ink); color:#fff; border:none; border-radius:8px; padding:7px 14px; cursor:pointer; font-size:12px; font-weight:700;';
+      todosBtn.addEventListener('click', () => imprimirInformesFinales(estudiantes.map(est => ({ curso: cursoConId, est, resultados }))));
+      panel.insertBefore(todosBtn, panel.children[2] || null);
       panel.querySelectorAll('.examen-imprimir-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           const datos = resultadosParaImprimir[parseInt(btn.dataset.printIdx, 10)];
@@ -7069,17 +7075,7 @@ CONTENIDO DEL CURSO (aquí empieza):
 
   // Nota del curso con la misma fórmula que ve el Administrador
   function segNotaCurso(curso, resultadosEst, segundos){
-    const pp = curso.pesoPermanencia ?? 20, pt = curso.pesoTemas ?? 20, pm = curso.pesoModulo ?? 30, pf = curso.pesoFinal ?? 30;
-    const horasMin = curso.horasMinimas || 1;
-    const permanenciaPct = Math.min(100, ((segundos / 3600) / horasMin) * 100);
-    const prom = (nivel) => {
-      const l = resultadosEst.filter(r => r.calificado && r.nivel === nivel);
-      return l.length ? l.reduce((a, r) => a + (r.puntaje || 0), 0) / l.length : 0;
-    };
-    const nota = Math.round((pp / 100) * permanenciaPct + (pt / 100) * prom('tema') + (pm / 100) * prom('modulo') + (pf / 100) * prom('curso'));
-    const finalPresentado = resultadosEst.some(r => r.calificado && r.nivel === 'curso');
-    return { nota, aprobado: nota >= 70, finalPresentado, resultado: nota >= 70 ? 'Aprobado' : (finalPresentado ? 'No aprobado' : 'En curso'),
-      permanenciaPct, temasPct: prom('tema'), moduloPct: prom('modulo'), finalPct: prom('curso'), pesos: { pp, pt, pm, pf } };
+    return calcularNotaCurso(curso, resultadosEst, segundos, ESPERADOS[curso.id] || null);
   }
 
   function segMetricas(est, curso, S){
@@ -7403,20 +7399,23 @@ CONTENIDO DEL CURSO (aquí empieza):
       if (datos.length === 0) return '<p class="est-ayuda">Todavía no hay estudiantes matriculados en este curso.</p>';
       const nSel = S.seleccion.size;
       const pp = curso.pesoPermanencia ?? 20, pt = curso.pesoTemas ?? 20, pm = curso.pesoModulo ?? 30, pf = curso.pesoFinal ?? 30;
-      let h = '<p class="est-ayuda">Evaluación total de cada estudiante. Marca los que quieras incluir y pulsa <b>Imprimir informe</b>. Nota del curso = permanencia ' + pp + '% + exámenes de temas ' + pt + '% + módulo ' + pm + '% + final ' + pf + '%. Mínimo para aprobar: 70/100.</p>';
+      let h = '<p class="est-ayuda">Evaluación total de cada estudiante. Marca los que quieras incluir y pulsa <b>Imprimir informe</b>. Nota del curso = permanencia ' + pp + '% + retroalimentación de temas ' + pt + '% + exámenes de módulo ' + pm + '% + examen final ' + pf + '%. Con 70 o más puntos de 100 el curso está aprobado.</p>';
       h += '<div class="seg-acciones"><span style="font-size:12px; font-weight:700; color:var(--ink);">' + nSel + ' seleccionado' + (nSel === 1 ? '' : 's') + '</span>' +
         '<button type="button" class="seg-btn" data-act="todos-sel">☑️ Todos</button><button type="button" class="seg-btn" data-act="ninguno-sel">Ninguno</button>' +
         '<button type="button" class="seg-btn prim" data-act="informe-sel"' + (nSel ? '' : ' disabled style="opacity:.5;"') + '>🖨️ Imprimir informe de los seleccionados</button>' +
         '<button type="button" class="seg-btn" data-act="informe-todos">🖨️ Informe de todo el curso</button>' +
+        '<button type="button" class="seg-btn prim" data-act="final-sel"' + (nSel ? '' : ' disabled style="opacity:.5;"') + '>📄 Calificación final de los seleccionados</button>' +
+        '<button type="button" class="seg-btn" data-act="final-todos">📄 Calificación final de todos</button>' +
         '<button type="button" class="seg-btn" data-act="csv-todos">⬇️ Excel</button></div>';
-      h += '<div style="overflow-x:auto;"><table class="seg-tabla seg-tabla-eval"><tr><th></th><th>Estudiante</th><th>Permanencia</th><th>Temas</th><th>Módulo</th><th>Final</th><th>Nota total</th><th>Resultado</th></tr>' +
+      h += '<div style="overflow-x:auto;"><table class="seg-tabla seg-tabla-eval"><tr><th></th><th>Estudiante</th><th>Permanencia</th><th>Temas</th><th>Módulo</th><th>Final</th><th>Nota total</th><th>Resultado</th><th>Informe</th></tr>' +
         datos.slice().sort((a, b) => String(a.est.nombre || '').localeCompare(String(b.est.nombre || ''))).map(({ est, m }) => {
           const nt = m.nota;
           return '<tr><td><input type="checkbox" data-act="sel" data-uid="' + est.uid + '"' + (S.seleccion.has(est.uid) ? ' checked' : '') + ' style="width:auto;"></td>' +
             '<td><b>' + E(est.nombre || '') + '</b><div style="font-size:10.5px; color:#8493ab;">' + E(est.numeroDocumento || '-') + '</div></td>' +
             '<td>' + Math.round(nt.permanenciaPct) + '%</td><td>' + Math.round(nt.temasPct) + '%</td><td>' + Math.round(nt.moduloPct) + '%</td><td>' + Math.round(nt.finalPct) + '%</td>' +
-            '<td><b style="font-size:14px;">' + nt.nota + '</b>/100</td>' +
-            '<td><span class="seg-chip ' + (nt.aprobado ? 'ok' : (nt.finalPresentado ? 'mal' : '')) + '">' + nt.resultado + '</span></td></tr>';
+            '<td><b style="font-size:14px;">' + fx(nt.nota) + '</b>/100</td>' +
+            '<td><span class="seg-chip ' + (nt.aprobado ? 'ok' : (nt.finalPresentado ? 'mal' : '')) + '">' + nt.resultado + '</span></td>' +
+            '<td><button type="button" class="seg-btn" data-act="final-uno" data-uid="' + est.uid + '">📄 Informe final</button></td></tr>';
         }).join('') + '</table></div>';
       return h;
     }
@@ -7711,6 +7710,11 @@ CONTENIDO DEL CURSO (aquí empieza):
       else if (act === 'informe-sel') abrirInforme(Array.from(S.seleccion));
       else if (act === 'informe-general') abrirInformeGeneral(Array.from(S.seleccion), S.informeDetalle !== false);
       else if (act === 'informe-todos') abrirInforme(S.estudiantes.map(x => x.uid));
+      else if (act === 'final-uno' || act === 'final-sel' || act === 'final-todos') {
+        const uids = act === 'final-uno' ? [uid] : (act === 'final-sel' ? Array.from(S.seleccion) : S.estudiantes.map(x => x.uid));
+        const lista = S.estudiantes.filter(x => uids.includes(x.uid)).sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || '')));
+        imprimirInformesFinales(lista.map(est => ({ curso, est, resultados: S.resultados })));
+      }
       else if (act === 'csv-sel') descargarCsv(await datosParaReporte(Array.from(S.seleccion)));
       else if (act === 'csv-todos') descargarCsv(await datosParaReporte(S.estudiantes.map(x => x.uid)));
     });
@@ -7727,6 +7731,7 @@ CONTENIDO DEL CURSO (aquí empieza):
         .catch(() => { S.flat = []; S.estr = []; })
         .then(() => { S.flatListo = true; programarRender(); });
       const falla = (err) => { console.error('Seguimiento:', err); avisoVisible('No se pudo cargar una parte del seguimiento (' + (err && err.code ? err.code : 'error') + '). Revisa que las reglas de Firestore estén publicadas.'); S.usuariosListo = true; programarRender(); };
+      cargarEsperados(curso.id).then(() => programarRender());
       unsubsProfesor.push(onSnapshot(query(collection(db, 'usuarios'), where('cursosIds', 'array-contains', curso.id), where('rol', '==', 'estudiante')),
         (snap) => { S.estudiantes = snap.docs.map(d => ({ uid: d.id, ...d.data() })); S.usuariosListo = true; programarRender(); }, falla));
       unsubsProfesor.push(onSnapshot(query(collection(db, 'examenesResultados'), where('cursoId', '==', curso.id)),
@@ -8033,6 +8038,158 @@ CONTENIDO DEL CURSO (aquí empieza):
     }, 300);
   }
 
+  // ======================= CALIFICACIÓN FINAL DEL CURSO =======================
+  // Un solo cálculo para todo (notas del administrador, panel del profesor, dashboard e informe impreso).
+  // Regla: cada parte aporta (porcentaje de la parte) x (resultado del estudiante en esa parte).
+  // La suma de los puntos es la nota final del curso. Con 70 o más, el curso está aprobado.
+  const ESPERADOS = {};   // cursoId -> { modulos:[{id,nombre}], temas:[{id,nombre}] } (los que tienen preguntas)
+
+  async function cargarEsperados(cursoId){
+    if (ESPERADOS[cursoId]) return ESPERADOS[cursoId];
+    try {
+      const [pSnap, mSnap, tSnap] = await Promise.all([
+        getDocs(query(collection(db, 'preguntas'), where('cursoId', '==', cursoId))),
+        getDocs(query(collection(db, 'modulos'), where('cursoId', '==', cursoId))),
+        getDocs(query(collection(db, 'temas'), where('cursoId', '==', cursoId)))
+      ]);
+      const preg = pSnap.docs.map(d => d.data());
+      const conPreguntas = (nivel) => new Set(preg.filter(p => p.nivel === nivel).map(p => p.nivelId));
+      const ordenar = (snap) => snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.orden || 0) - (b.orden || 0));
+      const modulos = ordenar(mSnap), temas = ordenar(tSnap);
+      const pm = conPreguntas('modulo'), pt = conPreguntas('tema');
+      ESPERADOS[cursoId] = {
+        modulos: modulos.filter(m => pm.has(m.id)).map(m => ({ id: m.id, nombre: m.nombre || 'Módulo' })),
+        temas: temas.filter(t => pt.has(t.id)).map(t => ({ id: t.id, nombre: t.nombre || 'Tema' }))
+      };
+    } catch (err) {
+      console.error('No se pudo leer la estructura de evaluaciones:', err);
+      return null;
+    }
+    return ESPERADOS[cursoId];
+  }
+
+  function calcularNotaCurso(curso, resEst, segundos, esp){
+    const pp = Number(curso.pesoPermanencia ?? 20) || 0, pt = Number(curso.pesoTemas ?? 20) || 0, pm = Number(curso.pesoModulo ?? 30) || 0, pf = Number(curso.pesoFinal ?? 30) || 0;
+    const sumaPesos = pp + pt + pm + pf;
+    const escala = sumaPesos > 0 ? 100 / sumaPesos : 0;
+    const horasMin = curso.horasMinimas || 1, horas = (segundos || 0) / 3600;
+    const permanenciaPct = Math.min(100, (horas / horasMin) * 100);
+    const armar = (esperados, resultados) => {
+      const mapa = {}; resultados.forEach(r => { mapa[r.nivelId] = r; });
+      const ids = new Set((esperados || []).map(x => x.id));
+      const items = (esperados || []).map(x => ({ nombre: x.nombre, r: mapa[x.id] || null }));
+      Object.values(mapa).filter(r => !ids.has(r.nivelId)).forEach(r => items.push({ nombre: String(r.titulo || '').replace(/^[^:]*:\s*/, ''), r }));
+      const suma = items.reduce((a, i) => a + (i.r ? (i.r.puntaje || 0) : 0), 0);
+      return { items, hechos: items.filter(i => i.r).length, total: items.length, pct: items.length ? suma / items.length : 0 };
+    };
+    // Las preguntas de los temas son de retroalimentación: cuentan por haberlas resuelto, aunque no lleven nota propia
+    const temas = armar(esp && esp.temas, resEst.filter(r => r.nivel === 'tema'));
+    const modulos = armar(esp && esp.modulos, resEst.filter(r => r.calificado && r.nivel === 'modulo'));
+    const rf = resEst.find(r => r.calificado && r.nivel === 'curso') || null;
+    const finalPct = rf ? (rf.puntaje || 0) : 0;
+    const puntos = { perm: pp * escala * permanenciaPct / 100, temas: pt * escala * temas.pct / 100, modulo: pm * escala * modulos.pct / 100, final: pf * escala * finalPct / 100 };
+    const nota = Math.round((puntos.perm + puntos.temas + puntos.modulo + puntos.final) * 10) / 10;
+    const aprobado = nota >= 70;
+    return {
+      nota, aprobado, finalPresentado: !!rf, resultado: aprobado ? 'Aprobado' : (rf ? 'No aprobado' : 'En curso'),
+      permanenciaPct, temasPct: temas.pct, moduloPct: modulos.pct, finalPct, pesos: { pp, pt, pm, pf }, sumaPesos, escala,
+      puntos, horas, horasMin, temas, modulos, rf
+    };
+  }
+  const fx = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
+
+  // Informe de calificación final: una hoja carta por estudiante
+  async function imprimirInformesFinales(items){
+    if (!items.length) return;
+    const ventana = window.open('', '_blank');
+    if (!ventana) { alert('El navegador bloqueó la ventana de impresión. Permite las ventanas emergentes para este sitio e intenta de nuevo.'); return; }
+    ventana.document.write('<p style="font-family:sans-serif; padding:20px;">Preparando el informe…</p>');
+    const hojas = [];
+    for (const it of items) {
+      const { curso, est } = it;
+      const esp = await cargarEsperados(curso.id);
+      const res = (it.resultados || []).filter(r => r.uid === est.uid);
+      const pg = est.progresoCursos && est.progresoCursos[curso.id];
+      const segundos = (est.tiempoPorCurso && est.tiempoPorCurso[curso.id]) || 0;
+      const n = calcularNotaCurso(curso, res, segundos, esp);
+      const terminado = !!(pg && pg.terminado);
+      const inicio = (pg && pg.inicio) || dMs(est.creado) || 0;
+      const fin = (n.rf && dMs(n.rf.fecha)) || (terminado ? ((pg && (pg.fin || pg.actualizado)) || 0) : 0);
+      const enc = limpiarEncabezado(curso.encabezadoImpresion || '');
+      const doc_ = (est.tipoDocumento === 'pasaporte' ? 'Pasaporte' : 'Cédula');
+      const { pp, pt, pm, pf } = n.pesos;
+      const lista = (o, vacio) => {
+        if (o.total === 0) return vacio;
+        const hechos = o.items.filter(i => i.r).map(i => E(i.nombre) + ': <b>' + fx(i.r.puntaje || 0) + '</b>');
+        const faltan = o.items.filter(i => !i.r);
+        const txtFaltan = faltan.length === 0 ? '' : (faltan.length <= 4 ? faltan.map(i => E(i.nombre) + ': <b>no presentado (0)</b>').join(' · ') : '<b>' + faltan.length + ' sin presentar</b> (0 puntos cada uno)');
+        return hechos.concat(txtFaltan ? [txtFaltan] : []).join(' · ');
+      };
+      const filas = [];
+      if (pp > 0) filas.push(['Permanencia en la plataforma', pp,
+        'Para aprobar se requiere permanecer <b>' + fx(n.horasMin) + ' h</b> en la plataforma. El estudiante acumuló <b>' + fx(n.horas) + ' h</b>, es decir, el <b>' + fx(n.permanenciaPct) + '%</b> de lo requerido (máximo 100%).',
+        n.permanenciaPct, n.puntos.perm]);
+      if (pt > 0) filas.push(['Retroalimentación de los temas', pt,
+        'Resolvió <b>' + n.temas.hechos + ' de ' + n.temas.total + '</b> ejercicios de retroalimentación. Se promedian todos (los no presentados valen 0): ' + lista(n.temas, 'este curso no tiene ejercicios de retroalimentación en los temas.'),
+        n.temasPct, n.puntos.temas]);
+      if (pm > 0) filas.push(['Exámenes de módulo', pm,
+        'Presentó <b>' + n.modulos.hechos + ' de ' + n.modulos.total + '</b> exámenes de módulo. Se promedian todos (los no presentados valen 0): ' + lista(n.modulos, 'este curso no tiene exámenes de módulo.'),
+        n.moduloPct, n.puntos.modulo]);
+      if (pf > 0) {
+        const det = n.rf && Array.isArray(n.rf.detalle) ? n.rf.detalle : [];
+        const ok = det.filter(d => d && d.esCorrecta).length;
+        filas.push(['Examen final del curso', pf,
+          n.rf ? 'Presentó el examen final' + (fin ? ' el <b>' + dFecha(fin) + '</b>' : '') + ' y obtuvo <b>' + fx(n.rf.puntaje || 0) + ' / 100</b>' + (det.length ? ' (' + ok + ' respuestas correctas de ' + det.length + ' preguntas)' : '') + '.'
+            : 'Todavía <b>no ha presentado</b> el examen final, por lo que esta parte vale 0 puntos por ahora.',
+          n.finalPct, n.puntos.final]);
+      }
+      const maxFila = (peso) => peso * n.escala;
+      const tabla = filas.map(f => '<tr><td class="comp"><b>' + f[0] + '</b><br><span>vale ' + fx(maxFila(f[1])) + ' puntos (' + fx(f[1]) + '%)</span></td><td class="just">' + f[2] + '</td><td class="num">' + fx(f[3]) + '%</td><td class="num"><b>' + fx(f[4]) + '</b><br><span>de ' + fx(maxFila(f[1])) + '</span></td></tr>').join('');
+      const sinPeso = [['Permanencia', pp], ['Retroalimentación de temas', pt], ['Exámenes de módulo', pm], ['Examen final', pf]].filter(x => x[1] <= 0).map(x => x[0]);
+      const pendientes = [];
+      if (pf > 0 && !n.rf) pendientes.push('el examen final');
+      if (pm > 0 && n.modulos.hechos < n.modulos.total) pendientes.push((n.modulos.total - n.modulos.hechos) + ' examen(es) de módulo');
+      if (pt > 0 && n.temas.hechos < n.temas.total) pendientes.push((n.temas.total - n.temas.hechos) + ' ejercicio(s) de retroalimentación');
+      if (pp > 0 && n.permanenciaPct < 100) pendientes.push('completar las ' + fx(n.horasMin) + ' h de permanencia');
+      const falta = Math.max(0, Math.round((70 - n.nota) * 10) / 10);
+      let dictamen;
+      if (n.aprobado) dictamen = 'La suma de los puntos obtenidos es <b>' + fx(n.nota) + ' de 100</b>, que es igual o superior al mínimo de 70. Por lo tanto, <b>' + E(est.nombre || '') + ' APRUEBA el curso</b>.';
+      else if (n.rf) dictamen = 'La suma de los puntos obtenidos es <b>' + fx(n.nota) + ' de 100</b>, inferior al mínimo de 70 (faltaron ' + fx(falta) + ' puntos). Por lo tanto, <b>' + E(est.nombre || '') + ' NO APRUEBA el curso</b>.';
+      else dictamen = 'La suma de los puntos obtenidos hasta hoy es <b>' + fx(n.nota) + ' de 100</b>. El mínimo para aprobar es 70 (faltan ' + fx(falta) + ' puntos). La calificación es <b>PARCIAL</b>: el curso sigue <b>EN CURSO</b> porque todavía no se presenta el examen final.';
+      const veredicto = n.aprobado ? 'APROBADO' : (n.rf ? 'NO APROBADO' : 'EN CURSO');
+      const color = n.aprobado ? '#2e8b1f' : (n.rf ? '#b3261e' : '#c47a00');
+      hojas.push('<section class="hoja"><div class="cont">' +
+        (enc ? '<div class="enc">' + E(enc) + '</div>' : '') +
+        '<h1>INFORME DE CALIFICACIÓN FINAL</h1><div class="sub">' + E(curso.nombre || '') + '</div>' +
+        '<table class="dat"><tr><td class="et">Estudiante</td><td colspan="3"><b>' + E(est.nombre || '') + '</b></td></tr>' +
+        '<tr><td class="et">' + doc_ + '</td><td>' + E(est.numeroDocumento || '-') + '</td><td class="et">Licencia a la que aspira</td><td>' + E(est.tipoLicencia || 'No indicada') + '</td></tr>' +
+        '<tr><td class="et">Profesor(a)</td><td>' + E(curso.profesorNombre || 'Sin asignar') + '</td><td class="et">Inicio / Finalización</td><td>' + (inicio ? dFecha(inicio) : '-') + ' / ' + (fin ? dFecha(fin) : 'en curso') + '</td></tr></table>' +
+        '<div class="res" style="border-color:' + color + ';"><div><span>Calificación final</span><b style="color:' + color + ';">' + fx(n.nota) + ' / 100</b></div><div class="ver" style="background:' + color + ';">' + veredicto + '</div></div>' +
+        '<h2>¿Cómo se obtuvo la calificación?</h2>' +
+        '<p class="exp">La calificación final es la <b>suma de los puntos</b> de cada parte. En cada parte, los puntos se calculan multiplicando lo que el estudiante logró (en %) por el valor de esa parte.' + (n.sumaPesos !== 100 ? ' Los porcentajes configurados para este curso suman ' + fx(n.sumaPesos) + '%; para que la nota quede sobre 100 se ajustaron proporcionalmente.' : '') + '</p>' +
+        '<table class="cal"><tr><th>Parte evaluada</th><th>Justificación</th><th>Logrado</th><th>Puntos</th></tr>' + tabla +
+        '<tr class="tot"><td colspan="3">SUMA TOTAL DE PUNTOS (mínimo para aprobar: 70)</td><td class="num"><b>' + fx(n.nota) + '</b><br><span>de 100</span></td></tr></table>' +
+        (sinPeso.length ? '<p class="peq">No se evalúan en este curso (valen 0%): ' + sinPeso.join(', ') + '.</p>' : '') +
+        '<h2>Conclusión</h2><p class="dic">' + dictamen + (pendientes.length && !n.aprobado ? ' Pendiente: ' + pendientes.join(', ') + '.' : '') + '</p>' +
+        '</div><div class="firmas"><div><div class="linea"></div><b>' + E(est.nombre || '') + '</b><br>Firma del estudiante · ' + doc_ + ' ' + E(est.numeroDocumento || '') + '</div><div><div class="linea"></div><b>' + E(curso.profesorNombre || '') + '</b><br>Firma del profesor(a)</div></div>' +
+        '<div class="pie">Emitido el ' + new Date().toLocaleDateString('es-PA', { day: 'numeric', month: 'long', year: 'numeric' }) + ' · Aula Virtual IMASEVI</div></section>');
+    }
+    const css = '@page{ size:letter; margin:1cm; } *{ box-sizing:border-box; } body{ margin:0; font-family:Arial,Helvetica,sans-serif; color:#14233a; }' +
+      '.hoja{ height:25.6cm; overflow:hidden; display:flex; flex-direction:column; justify-content:space-between; font-size:13.5px; page-break-after:always; break-after:page; } .hoja:last-child{ page-break-after:auto; break-after:auto; }' +
+      '.enc{ text-align:center; white-space:pre-line; font-size:1.1em; margin-bottom:.4em; } h1{ text-align:center; font-size:1.7em; color:#025526; margin:0; letter-spacing:.5px; } .sub{ text-align:center; color:#43617a; font-size:1.2em; margin:.15em 0 .6em; border-bottom:2px solid #025526; padding-bottom:.5em; font-weight:700; }' +
+      'table{ width:100%; border-collapse:collapse; } .dat td{ border:1px solid #cfd8e3; padding:.35em .6em; } .dat .et{ background:#eef4ef; font-weight:700; width:19%; color:#025526; }' +
+      '.res{ display:flex; justify-content:space-between; align-items:center; border:2px solid; border-radius:10px; padding:.5em .9em; margin:.7em 0; } .res span{ display:block; font-size:.95em; color:#5b6b82; } .res b{ font-size:2.4em; line-height:1.1; } .ver{ color:#fff; font-weight:800; font-size:1.5em; padding:.35em .9em; border-radius:8px; letter-spacing:.5px; }' +
+      'h2{ font-size:1.25em; color:#025526; margin:.7em 0 .3em; } .exp{ text-align:justify; line-height:1.4; margin:0 0 .5em; }' +
+      '.cal th{ background:#025526; color:#fff; padding:.4em .5em; text-align:left; font-size:.95em; } .cal td{ border:1px solid #cfd8e3; padding:.45em .55em; vertical-align:top; } .cal .comp{ width:21%; background:#f6faf6; } .comp span,.num span{ color:#6b7a90; font-size:.88em; } .cal .just{ text-align:justify; line-height:1.4; } .cal .num{ text-align:center; width:11%; white-space:nowrap; } .cal .num b{ font-size:1.25em; }' +
+      '.cal .tot td{ background:#eef4ef; font-weight:800; color:#025526; } .peq{ font-size:.92em; color:#5b6b82; margin:.4em 0 0; } .dic{ text-align:justify; line-height:1.5; font-size:1.08em; border-left:4px solid #025526; background:#f6faf6; padding:.6em .9em; margin:0; }' +
+      '.firmas{ display:flex; justify-content:space-between; gap:60px; padding:0 .5em; margin-top:.8em; } .firmas > div{ flex:1; text-align:center; font-size:.95em; color:#45566c; } .firmas .linea{ border-top:1.5px solid #14233a; margin-bottom:.35em; margin-top:2.6em; } .firmas b{ color:#14233a; }' +
+      '.pie{ text-align:center; font-size:.85em; color:#8493ab; margin-top:.6em; }';
+    const script = '<script>window.addEventListener("load",function(){setTimeout(function(){document.querySelectorAll(".hoja").forEach(function(h){var fs=13.5;while(h.scrollHeight>h.clientHeight+1&&fs>5){fs-=0.25;h.style.fontSize=fs+"px";}});window.focus();window.print();},300);});<\/script>';
+    ventana.document.open();
+    ventana.document.write('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Informe de calificación final</title><style>' + css + '</style></head><body>' + hojas.join('') + script + '</body></html>');
+    ventana.document.close();
+  }
+
   // ======================= DASHBOARD (Administrador y Profesor) =======================
   // Reúne en una sola pantalla: matriculados, avance, quiénes terminaron, examen final,
   // aprobados y no aprobados. Se puede imprimir y descargar en Excel por rango de fechas.
@@ -8109,6 +8266,7 @@ CONTENIDO DEL CURSO (aquí empieza):
   // ---------- Datos ----------
   async function dashCargarCurso(curso, forzar){
     if (!forzar && DASH_CACHE[curso.id]) return DASH_CACHE[curso.id];
+    await cargarEsperados(curso.id);
     const [estSnap, resSnap, flat] = await Promise.all([
       getDocs(query(collection(db, 'usuarios'), where('cursosIds', 'array-contains', curso.id), where('rol', '==', 'estudiante'))),
       getDocs(query(collection(db, 'examenesResultados'), where('cursoId', '==', curso.id))),
@@ -8263,6 +8421,7 @@ CONTENIDO DEL CURSO (aquí empieza):
           '<select id="dashEstado"><option value="">Todos los estados</option>' + Object.keys(DASH_ESTADOS).map(k => '<option value="' + k + '"' + (D.estado === k ? ' selected' : '') + '>' + DASH_ESTADOS[k].t + '</option>').join('') + '</select>' +
           '<button type="button" class="dash-btn sec" id="dashActualizar">🔄 Actualizar</button>' +
           '<button type="button" class="dash-btn" id="dashImprimir">🖨️ Imprimir informe</button>' +
+          '<button type="button" class="dash-btn" id="dashFinales" style="background:#43a22e;">📄 Calificaciones finales (una hoja por estudiante)</button>' +
         '</div>' +
         '<div class="dash-kpis">' +
           (esAdmin && D.alcance === 'todos' ? kpi(D.cursos.length, 'Cursos', '#025526') : '') +
@@ -8278,11 +8437,11 @@ CONTENIDO DEL CURSO (aquí empieza):
         (D.cursos.length > 1 && D.alcance === 'todos' ? '<div class="dash-caja"><h4>📚 Resumen por curso</h4><div class="dash-tabla-wrap">' + tablaCursos() + '</div></div>' : '') +
         '<div class="dash-caja"><h4>👥 Estudiantes (' + lista.length + (lista.length !== base.length ? ' de ' + base.length : '') + ')</h4>' +
           (esAdmin ? '<p class="dash-ayuda" style="margin:0 0 8px;">En la columna "Licencia" puedes anotar a qué tipo de licencia aspira cada estudiante. Es opcional: escríbelo a mano y pulsa Enter o haz clic fuera de la casilla para guardarlo.</p>' : '') +
-          '<div class="dash-tabla-wrap"><table class="dash-tabla"><tr><th>Estudiante</th>' + (mostrarCurso ? '<th>Curso</th>' : '') + '<th>Licencia (opcional)</th><th>Avance</th><th>Horas</th><th>Examen final</th><th>Estado</th><th>Último ingreso</th></tr>' +
+          '<div class="dash-tabla-wrap"><table class="dash-tabla"><tr><th>Estudiante</th>' + (mostrarCurso ? '<th>Curso</th>' : '') + '<th>Licencia (opcional)</th><th>Avance</th><th>Horas</th><th>Examen final</th><th>Estado</th><th>Último ingreso</th><th>Calificación final</th></tr>' +
           (lista.length ? lista.map(f => '<tr><td><strong>' + E(f.nombre) + '</strong><div style="font-size:11px; color:#8493ab;">' + E(f.tipoDoc) + ': ' + E(f.doc || '-') + '</div></td>' +
             (mostrarCurso ? '<td>' + E(f.cursoNombre) + '</td>' : '') +
             '<td>' + (esAdmin ? '<input class="dash-lic" data-uid="' + f.uid + '" value="' + E(f.licencia) + '" placeholder="Escribe aquí" autocomplete="off"><span class="dash-ok" data-ok="' + f.uid + '"></span>' : E(f.licencia || '-')) + '</td>' +
-            '<td>' + barraPct(f.pct) + '</td><td>' + f.horas.toFixed(1) + ' h</td><td>' + (f.finalPresentado ? '<strong>' + f.finalNota + '</strong>/100' : '-') + '</td><td>' + chip(f.estado) + '</td><td>' + (f.ultimaTs ? segHaceCuanto(f.ultimaTs) : 'nunca') + '</td></tr>').join('')
+            '<td>' + barraPct(f.pct) + '</td><td>' + f.horas.toFixed(1) + ' h</td><td>' + (f.finalPresentado ? '<strong>' + f.finalNota + '</strong>/100' : '-') + '</td><td>' + chip(f.estado) + '</td><td>' + (f.ultimaTs ? segHaceCuanto(f.ultimaTs) : 'nunca') + '</td><td><strong>' + fx(f.notaCurso) + '</strong>/100<br><button type="button" class="dash-btn sec dash-inf" data-uid="' + f.uid + '" data-curso="' + f.cursoId + '" style="padding:4px 9px; font-size:11px; margin-top:3px;">📄 Informe</button></td></tr>').join('')
             : '<tr><td colspan="8" style="color:#8493ab;">No hay estudiantes con ese filtro.</td></tr>') +
           '</table></div></div>' +
         '<div class="dash-caja"><h4>📥 Listado en Excel por fechas</h4>' +
@@ -8303,6 +8462,16 @@ CONTENIDO DEL CURSO (aquí empieza):
       buscar.addEventListener('keydown', (e) => { if (e.key === 'Enter') { D.busqueda = buscar.value; render(); } });
       q('dashActualizar').addEventListener('click', async () => { contenedor.firstChild.style.opacity = '.5'; await cargar(true); render(); });
       q('dashImprimir').addEventListener('click', imprimir);
+      const itemInforme = (f) => {
+        const curso = D.cursos.find(c => c.id === f.cursoId), datos = DASH_CACHE[f.cursoId];
+        const est = datos && datos.estudiantes.find(e => e.uid === f.uid);
+        return curso && est ? { curso, est, resultados: datos.resultados } : null;
+      };
+      q('dashFinales').addEventListener('click', () => imprimirInformesFinales(filtradas().map(itemInforme).filter(Boolean)));
+      contenedor.querySelectorAll('.dash-inf').forEach(b => b.addEventListener('click', () => {
+        const f = D.filas.find(x => x.uid === b.dataset.uid && x.cursoId === b.dataset.curso);
+        const it = f && itemInforme(f); if (it) imprimirInformesFinales([it]);
+      }));
       q('dashExcel').addEventListener('click', excel);
       contenedor.querySelectorAll('.dash-lic').forEach(inp => {
         inp.addEventListener('change', async () => {
