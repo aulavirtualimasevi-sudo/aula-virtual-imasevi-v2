@@ -1089,16 +1089,26 @@ div[style*="max-width:640px"][style*="box-shadow"], .ruta-hoja{
     </div>
 
     <div class="admin-section" id="profesorSection" style="display:none;">
+      <div class="admin-tabs">
+        <button type="button" class="admin-tab-btn activa" id="profTabCursos">📚 Mis cursos</button>
+        <button type="button" class="admin-tab-btn" id="profTabDashboard">📊 Dashboard</button>
+      </div>
+      <div id="profesorPaneCursos">
       <h3>Mis cursos asignados</h3>
       <ul class="course-list" id="profesorCourseList"></ul>
       <div class="course-empty" id="profesorCourseEmpty" style="display:none;">Todavía no tienes ningún curso asignado. Contacta al Administrador.</div>
+      </div>
+      <div id="profesorPaneDash" style="display:none;"></div>
     </div>
 
     <div class="admin-section" id="adminSection" style="display:none;">
       <div class="admin-tabs">
         <button type="button" class="admin-tab-btn activa" id="adminTabCursos">📚 Cursos</button>
+        <button type="button" class="admin-tab-btn" id="adminTabDashboard">📊 Dashboard</button>
         <button type="button" class="admin-tab-btn" id="adminTabPlataforma">🏫 Plataforma</button>
       </div>
+
+      <div id="adminPaneDashboard" style="display:none;"></div>
 
       <div id="adminPanePlataforma" style="display:none;">
         <h3>🎬 Bienvenida a la plataforma (la ven todos los estudiantes, en todos los cursos)</h3>
@@ -1371,9 +1381,11 @@ div[style*="max-width:640px"][style*="box-shadow"], .ruta-hoja{
         : 0;
       // maxIndice = hasta dónde ha llegado (al terminar el curso queda una posición más allá del final,
       // para que toda la ruta se vea completada).
+      const previo = progresoGuardadoActual || {};
+      const inicioCurso = previo.inicio || Date.now();
       const dato = terminado
-        ? { terminado: true, maxIndice: contenidoFlat.length, actualizado: Date.now() }
-        : { terminado: false, indice: contenidoIndex, maxIndice: Math.max(maxPrevio, contenidoIndex), bloqueId: (item && item.bloque && item.bloque.id) || '', actualizado: Date.now() };
+        ? { terminado: true, maxIndice: contenidoFlat.length, actualizado: Date.now(), inicio: inicioCurso, fin: previo.fin || Date.now() }
+        : { terminado: false, indice: contenidoIndex, maxIndice: Math.max(maxPrevio, contenidoIndex), bloqueId: (item && item.bloque && item.bloque.id) || '', actualizado: Date.now(), inicio: inicioCurso };
       progresoGuardadoActual = dato;
       updateDoc(doc(db, 'usuarios', identidadActual.uid), { [`progresoCursos.${estudianteCursoIdActual}`]: dato }).catch(() => {});
     } catch (err) { /* el progreso es de ayuda; si falla no interrumpe el estudio */ }
@@ -1929,17 +1941,22 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
   });
 
   // Pestañas de arriba: Cursos / Plataforma
-  adminTabCursos.addEventListener('click', () => {
-    adminPaneCursos.style.display = 'block';
-    adminPanePlataforma.style.display = 'none';
-    adminTabCursos.classList.add('activa');
-    adminTabPlataforma.classList.remove('activa');
-  });
-  adminTabPlataforma.addEventListener('click', () => {
-    adminPaneCursos.style.display = 'none';
-    adminPanePlataforma.style.display = 'block';
-    adminTabCursos.classList.remove('activa');
-    adminTabPlataforma.classList.add('activa');
+  const adminTabDashboard = document.getElementById('adminTabDashboard');
+  const adminPaneDashboard = document.getElementById('adminPaneDashboard');
+  function mostrarPaneAdmin(cual){
+    adminPaneCursos.style.display = cual === 'cursos' ? 'block' : 'none';
+    adminPaneDashboard.style.display = cual === 'dashboard' ? 'block' : 'none';
+    adminPanePlataforma.style.display = cual === 'plataforma' ? 'block' : 'none';
+    adminTabCursos.classList.toggle('activa', cual === 'cursos');
+    adminTabDashboard.classList.toggle('activa', cual === 'dashboard');
+    adminTabPlataforma.classList.toggle('activa', cual === 'plataforma');
+  }
+  adminTabCursos.addEventListener('click', () => mostrarPaneAdmin('cursos'));
+  adminTabPlataforma.addEventListener('click', () => mostrarPaneAdmin('plataforma'));
+  adminTabDashboard.addEventListener('click', () => {
+    mostrarPaneAdmin('dashboard');
+    Object.keys(DASH_CACHE).forEach(k => delete DASH_CACHE[k]);
+    iniciarDashboard(adminPaneDashboard, { cursos: cursosData.map(c => ({ ...c })), esAdmin: true });
   });
 
   // El formulario de "Nuevo curso" solo aparece cuando se va a crear un curso.
@@ -3772,7 +3789,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
     studentRestartBtn.disabled = true;
     studentBeginBtn.disabled = true;
     try {
-      const reinicio = { terminado: false, indice: 0, maxIndice: -1, bloqueId: '', actualizado: Date.now() };
+      const reinicio = { terminado: false, indice: 0, maxIndice: -1, bloqueId: '', actualizado: Date.now(), inicio: (progresoGuardadoActual && progresoGuardadoActual.inicio) || Date.now() };
       await updateDoc(doc(db, 'usuarios', identidadActual.uid), { [`progresoCursos.${estudianteCursoIdActual}`]: reinicio });
       progresoGuardadoActual = null;
       indiceInicioForzado = null;
@@ -7729,9 +7746,25 @@ CONTENIDO DEL CURSO (aquí empieza):
     return partes.join(' · ');
   }
 
+  let dashProfCursos = [];
+  function mostrarPaneProfesor(cual){
+    document.getElementById('profesorPaneCursos').style.display = cual === 'cursos' ? 'block' : 'none';
+    document.getElementById('profesorPaneDash').style.display = cual === 'dashboard' ? 'block' : 'none';
+    document.getElementById('profTabCursos').classList.toggle('activa', cual === 'cursos');
+    document.getElementById('profTabDashboard').classList.toggle('activa', cual === 'dashboard');
+  }
+  document.getElementById('profTabCursos').addEventListener('click', () => mostrarPaneProfesor('cursos'));
+  document.getElementById('profTabDashboard').addEventListener('click', () => {
+    mostrarPaneProfesor('dashboard');
+    Object.keys(DASH_CACHE).forEach(k => delete DASH_CACHE[k]);
+    iniciarDashboard(document.getElementById('profesorPaneDash'), { cursos: dashProfCursos.map(c => ({ ...c })), esAdmin: false });
+  });
+
   async function iniciarPanelProfesor(uid){
     const cursosSnap = await getDocs(query(collection(db, 'cursos'), where('profesorUid', '==', uid)));
     const cursos = cursosSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    dashProfCursos = cursos;
+    mostrarPaneProfesor('cursos');
 
     profesorCourseList.innerHTML = '';
     unsubsProfesor.forEach(f => { try { f(); } catch (err) {} });
@@ -7998,6 +8031,347 @@ CONTENIDO DEL CURSO (aquí empieza):
       } catch (err) { /* si falla el ajuste, se imprime igual */ }
       ventana.print();
     }, 300);
+  }
+
+  // ======================= DASHBOARD (Administrador y Profesor) =======================
+  // Reúne en una sola pantalla: matriculados, avance, quiénes terminaron, examen final,
+  // aprobados y no aprobados. Se puede imprimir y descargar en Excel por rango de fechas.
+  const DASH_CACHE = {};          // cursoId -> { total, estudiantes, resultados }
+  const DASH_ESTADOS = {
+    sin: { t: 'Sin ingresar', c: '#8493ab' },
+    curso: { t: 'En curso', c: '#c47a00' },
+    termino: { t: 'Terminó el contenido', c: '#1b6fb3' },
+    aprobado: { t: 'Aprobado', c: '#2e8b1f' },
+    reprobado: { t: 'No aprobado', c: '#b3261e' }
+  };
+
+  function dMs(v){
+    if (v === undefined || v === null || v === '') return 0;
+    if (typeof v === 'number') return v;
+    if (typeof v.toMillis === 'function') return v.toMillis();
+    if (typeof v.seconds === 'number') return v.seconds * 1000;
+    if (v instanceof Date) return v.getTime();
+    const t = Date.parse(v);
+    return isNaN(t) ? 0 : t;
+  }
+  function dFecha(ms){
+    if (!ms) return '';
+    const d = new Date(ms);
+    return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+  }
+
+  // ---------- Excel (.xlsx) sin librerías externas ----------
+  const XL_CRC = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function xlCrc32(u8){ let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = XL_CRC[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function xlZip(archivos){
+    const enc = new TextEncoder();
+    const partes = [], central = [];
+    let pos = 0;
+    const u16 = (n) => [n & 255, (n >>> 8) & 255];
+    const u32 = (n) => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
+    archivos.forEach(a => {
+      const nombre = enc.encode(a.name), datos = enc.encode(a.data), crc = xlCrc32(datos);
+      const cab = new Uint8Array([0x50, 0x4B, 3, 4, ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(33), ...u32(crc), ...u32(datos.length), ...u32(datos.length), ...u16(nombre.length), ...u16(0)]);
+      partes.push(cab, nombre, datos);
+      central.push(new Uint8Array([0x50, 0x4B, 1, 2, ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(33), ...u32(crc), ...u32(datos.length), ...u32(datos.length), ...u16(nombre.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(pos)]), nombre);
+      pos += cab.length + nombre.length + datos.length;
+    });
+    const tamCentral = central.reduce((s, p) => s + p.length, 0);
+    const fin = new Uint8Array([0x50, 0x4B, 5, 6, ...u16(0), ...u16(0), ...u16(archivos.length), ...u16(archivos.length), ...u32(tamCentral), ...u32(pos), ...u16(0)]);
+    return new Blob([...partes, ...central, fin], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+  function xlEsc(t){ return String(t === undefined || t === null ? '' : t).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+  function xlColLetra(i){ let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+  // filas: arreglo de arreglos (la primera es el encabezado). Todo se guarda como texto.
+  function xlsxCrear(filas, anchos, nombreHoja){
+    const ult = xlColLetra(filas[0].length - 1) + filas.length;
+    const cols = '<cols>' + anchos.map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>').join('') + '</cols>';
+    const filasXml = filas.map((f, r) => '<row r="' + (r + 1) + '">' + f.map((v, c) =>
+      '<c r="' + xlColLetra(c) + (r + 1) + '" t="inlineStr"' + (r === 0 ? ' s="1"' : ' s="2"') + '><is><t xml:space="preserve">' + xlEsc(v) + '</t></is></c>').join('') + '</row>').join('');
+    const hoja = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' + cols + '<sheetData>' + filasXml + '</sheetData><autoFilter ref="A1:' + ult + '"/></worksheet>';
+    const estilos = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF025526"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFCCCCCC"/></left><right style="thin"><color rgb="FFCCCCCC"/></right><top style="thin"><color rgb="FFCCCCCC"/></top><bottom style="thin"><color rgb="FFCCCCCC"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="49" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+    return xlZip([
+      { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>' },
+      { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+      { name: 'xl/workbook.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="' + xlEsc(nombreHoja).slice(0, 31) + '" sheetId="1" r:id="rId1"/></sheets></workbook>' },
+      { name: 'xl/_rels/workbook.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
+      { name: 'xl/styles.xml', data: estilos },
+      { name: 'xl/worksheets/sheet1.xml', data: hoja }
+    ]);
+  }
+  function descargarBlob(blob, nombre){
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = nombre; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
+  }
+
+  // ---------- Datos ----------
+  async function dashCargarCurso(curso, forzar){
+    if (!forzar && DASH_CACHE[curso.id]) return DASH_CACHE[curso.id];
+    const [estSnap, resSnap, flat] = await Promise.all([
+      getDocs(query(collection(db, 'usuarios'), where('cursosIds', 'array-contains', curso.id), where('rol', '==', 'estudiante'))),
+      getDocs(query(collection(db, 'examenesResultados'), where('cursoId', '==', curso.id))),
+      cargarContenidoDelCurso(curso.id).catch(() => null)
+    ]);
+    DASH_CACHE[curso.id] = {
+      total: flat ? flat.length : null,
+      estudiantes: estSnap.docs.map(d => ({ uid: d.id, ...d.data() })),
+      resultados: resSnap.docs.map(d => d.data())
+    };
+    return DASH_CACHE[curso.id];
+  }
+
+  function dashFilas(curso, datos){
+    return datos.estudiantes.map(est => {
+      const pg = est.progresoCursos && est.progresoCursos[curso.id];
+      const terminado = !!(pg && pg.terminado);
+      const total = datos.total;
+      const maxIdx = terminado ? (total || 0) : (pg ? (typeof pg.maxIndice === 'number' ? pg.maxIndice : (typeof pg.indice === 'number' ? pg.indice : -1)) : -1);
+      const pct = terminado ? 100 : (total ? (maxIdx < 0 ? 0 : Math.min(100, Math.round(((maxIdx + 1) / total) * 100))) : (pg && typeof pg.pct === 'number' ? pg.pct : 0));
+      const segundos = (est.tiempoPorCurso && est.tiempoPorCurso[curso.id]) || 0;
+      const res = datos.resultados.filter(r => r.uid === est.uid);
+      const nota = segNotaCurso(curso, res, segundos);
+      const rf = res.find(r => r.calificado && r.nivel === 'curso');
+      const finalPresentado = !!rf;
+      // Si está en un solo curso, sirve la actividad general de la cuenta; si está en varios, solo la de este curso
+      const unico = !Array.isArray(est.cursosIds) || est.cursosIds.length <= 1;
+      const ultimaTs = Math.max(unico ? (est.ultimaActividad || 0) : 0, unico ? (est.ultimoAcceso || 0) : 0, (pg && pg.actualizado) || 0);
+      const huboActividad = ultimaTs > 0 || segundos > 0 || maxIdx >= 0 || res.length > 0 || (unico && (est.totalAccesos || 0) > 0);
+      let estado = 'sin';
+      if (finalPresentado) estado = nota.aprobado ? 'aprobado' : 'reprobado';
+      else if (terminado) estado = 'termino';
+      else if (huboActividad) estado = 'curso';
+      const termino = terminado || finalPresentado;
+      const fin = termino ? ((rf && dMs(rf.fecha)) || (pg && (pg.fin || pg.actualizado)) || 0) : 0;
+      const inicio = (pg && pg.inicio) || dMs(est.creado) || (huboActividad && pg && pg.actualizado) || 0;
+      return {
+        uid: est.uid, nombre: est.nombre || '(sin nombre)', tipoDoc: est.tipoDocumento === 'pasaporte' ? 'Pasaporte' : 'Cédula',
+        doc: est.numeroDocumento || '', licencia: est.tipoLicencia || '', cursoId: curso.id, cursoNombre: curso.nombre || '',
+        profesor: curso.profesorNombre || '', pct, horas: segundos / 3600, finalPresentado, finalNota: rf ? rf.puntaje : null,
+        notaCurso: nota.nota, estado, termino, inicio, fin, ultimaTs, huboActividad
+      };
+    });
+  }
+
+  function dashResumen(filas){
+    const n = filas.length;
+    const c = (f) => filas.filter(f).length;
+    const diasSin = (f) => f.ultimaTs ? Math.floor((Date.now() - f.ultimaTs) / 86400000) : null;
+    return {
+      n, sin: c(f => f.estado === 'sin'), curso: c(f => f.estado === 'curso'), terminaron: c(f => f.termino),
+      final: c(f => f.finalPresentado), aprobados: c(f => f.estado === 'aprobado'), reprobados: c(f => f.estado === 'reprobado'),
+      avance: n ? Math.round(filas.reduce((s, f) => s + f.pct, 0) / n) : 0,
+      horas: n ? filas.reduce((s, f) => s + f.horas, 0) / n : 0,
+      notaFinal: (() => { const l = filas.filter(f => f.finalPresentado); return l.length ? Math.round(l.reduce((s, f) => s + (f.finalNota || 0), 0) / l.length) : null; })(),
+      inactivos: c(f => !f.termino && f.huboActividad && (diasSin(f) !== null && diasSin(f) >= 7))
+    };
+  }
+
+  // ---------- Pantalla ----------
+  function dashEstilo(){
+    if (document.getElementById('dashEstilo')) return;
+    const s = document.createElement('style');
+    s.id = 'dashEstilo';
+    s.textContent = `
+      .dash{ font-family:'Inter',sans-serif; }
+      .dash-barra{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:14px; }
+      .dash-barra select,.dash-barra input{ padding:8px 10px; border:1px solid var(--line); border-radius:8px; font-size:13px; font-family:inherit; background:#fff; }
+      .dash-btn{ padding:8px 14px; border:none; border-radius:8px; background:var(--ink); color:#fff; font-size:12.5px; font-weight:700; cursor:pointer; font-family:inherit; }
+      .dash-btn.sec{ background:#fff; color:var(--ink); border:1px solid var(--line); }
+      .dash-kpis{ display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; margin-bottom:16px; }
+      .dash-kpi{ background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 14px; border-top:4px solid var(--kc,#43a22e); }
+      .dash-kpi b{ display:block; font-size:26px; line-height:1.1; color:var(--ink); }
+      .dash-kpi span{ font-size:11.5px; color:#6b7a90; font-weight:600; }
+      .dash-caja{ background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:16px; }
+      .dash-caja h4{ margin:0 0 10px; font-size:14px; color:var(--ink); }
+      .dash-tabla-wrap{ overflow-x:auto; }
+      .dash-tabla{ width:100%; border-collapse:collapse; font-size:12.5px; }
+      .dash-tabla th{ text-align:left; background:#f2f6f3; color:var(--ink); padding:7px 8px; font-size:11.5px; white-space:nowrap; }
+      .dash-tabla td{ padding:7px 8px; border-top:1px solid #e8edf3; vertical-align:middle; }
+      .dash-mini{ display:inline-block; width:70px; height:8px; background:#e6ebf1; border-radius:6px; overflow:hidden; vertical-align:middle; margin-right:6px; }
+      .dash-mini i{ display:block; height:100%; background:#43a22e; }
+      .dash-chip{ display:inline-block; padding:2px 9px; border-radius:999px; font-size:11px; font-weight:700; color:#fff; white-space:nowrap; }
+      .dash-dist{ display:flex; flex-direction:column; gap:6px; }
+      .dash-dist-fila{ display:grid; grid-template-columns:110px 1fr 40px; gap:8px; align-items:center; font-size:12px; }
+      .dash-dist-fila div.b{ height:14px; background:#e6ebf1; border-radius:7px; overflow:hidden; }
+      .dash-dist-fila div.b i{ display:block; height:100%; background:#43a22e; }
+      .dash-lic{ width:110px; padding:5px 7px; border:1px solid var(--line); border-radius:6px; font-size:12px; font-family:inherit; }
+      .dash-ok{ color:#2e8b1f; font-size:11px; font-weight:700; margin-left:4px; }
+      .dash-xl{ display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; }
+      .dash-xl label{ font-size:11.5px; font-weight:600; color:var(--ink-soft); display:flex; flex-direction:column; gap:3px; }
+      .dash-xl input,.dash-xl select{ padding:7px 9px; border:1px solid var(--line); border-radius:8px; font-size:13px; font-family:inherit; }
+      .dash-ayuda{ font-size:12px; color:#6b7a90; margin:6px 0 0; }
+    `;
+    document.head.appendChild(s);
+  }
+
+  async function iniciarDashboard(contenedor, { cursos, esAdmin }){
+    dashEstilo();
+    const D = { cursos, alcance: 'todos', busqueda: '', estado: '', filas: [], porCurso: {} };
+    contenedor.innerHTML = '<div class="dash"><p style="font-size:13px; color:#8493ab;">Cargando el dashboard…</p></div>';
+
+    if (!cursos.length) {
+      contenedor.innerHTML = '<div class="dash"><p style="font-size:13px; color:#8493ab;">' + (esAdmin ? 'Todavía no hay cursos creados.' : 'Todavía no tienes cursos asignados. Contacta al Administrador.') + '</p></div>';
+      return;
+    }
+
+    async function cargar(forzar){
+      D.filas = []; D.porCurso = {}; D.errores = 0;
+      await Promise.all(D.cursos.map(async (curso) => {
+        try {
+          const datos = await dashCargarCurso(curso, forzar);
+          D.porCurso[curso.id] = dashFilas(curso, datos);
+        } catch (err) {
+          console.error('Dashboard:', err);
+          D.porCurso[curso.id] = []; D.errores++;
+        }
+      }));
+      D.filas = D.cursos.flatMap(c => D.porCurso[c.id] || []);
+    }
+    const alcanceFilas = () => D.alcance === 'todos' ? D.filas : (D.porCurso[D.alcance] || []);
+    const filtradas = () => {
+      const q = D.busqueda.trim().toLowerCase();
+      return alcanceFilas().filter(f => (!D.estado || f.estado === D.estado) && (!q || (f.nombre + ' ' + f.doc + ' ' + f.licencia).toLowerCase().includes(q)));
+    };
+    const cursosAlcance = () => D.alcance === 'todos' ? D.cursos : D.cursos.filter(c => c.id === D.alcance);
+    const nombreAlcance = () => D.alcance === 'todos' ? 'Todos los cursos' : ((D.cursos.find(c => c.id === D.alcance) || {}).nombre || '');
+
+    function kpi(valor, etiqueta, color){ return '<div class="dash-kpi" style="--kc:' + color + ';"><b>' + valor + '</b><span>' + etiqueta + '</span></div>'; }
+    function barraPct(p){ return '<span class="dash-mini"><i style="width:' + p + '%"></i></span>' + p + '%'; }
+    function chip(estado){ const e = DASH_ESTADOS[estado]; return '<span class="dash-chip" style="background:' + e.c + ';">' + e.t + '</span>'; }
+
+    function tablaCursos(){
+      const filas = cursosAlcance().map(c => {
+        const r = dashResumen(D.porCurso[c.id] || []);
+        return '<tr><td><strong>' + E(c.nombre) + '</strong></td><td>' + E(c.profesorNombre || 'Sin asignar') + '</td><td>' + r.n + '</td><td>' + barraPct(r.avance) + '</td><td>' + r.terminaron + '</td><td>' + r.final + '</td><td style="color:#2e8b1f; font-weight:700;">' + r.aprobados + '</td><td style="color:#b3261e; font-weight:700;">' + r.reprobados + '</td><td>' + (r.notaFinal === null ? '-' : r.notaFinal) + '</td></tr>';
+      }).join('');
+      return '<table class="dash-tabla"><tr><th>Curso</th><th>Profesor</th><th>Matriculados</th><th>Avance medio</th><th>Terminaron</th><th>Hicieron examen final</th><th>Aprobados</th><th>No aprobados</th><th>Nota media final</th></tr>' + filas + '</table>';
+    }
+
+    function render(){
+      const base = alcanceFilas(), r = dashResumen(base), lista = filtradas();
+      const rangos = [['Sin empezar (0%)', f => f.pct === 0], ['1% a 25%', f => f.pct >= 1 && f.pct <= 25], ['26% a 50%', f => f.pct >= 26 && f.pct <= 50], ['51% a 75%', f => f.pct >= 51 && f.pct <= 75], ['76% a 99%', f => f.pct >= 76 && f.pct <= 99], ['Completado (100%)', f => f.pct >= 100]];
+      const dist = rangos.map(([t, fn]) => { const k = base.filter(fn).length; const p = base.length ? Math.round(k / base.length * 100) : 0; return '<div class="dash-dist-fila"><span>' + t + '</span><div class="b"><i style="width:' + p + '%"></i></div><b>' + k + '</b></div>'; }).join('');
+      const licUsadas = [...new Set(D.filas.map(f => f.licencia).filter(Boolean).concat(['A', 'B', 'C', 'D', 'E']))];
+      const opciones = D.cursos.length > 1 ? '<select id="dashAlcance"><option value="todos"' + (D.alcance === 'todos' ? ' selected' : '') + '>Todos los cursos</option>' + D.cursos.map(c => '<option value="' + c.id + '"' + (D.alcance === c.id ? ' selected' : '') + '>' + E(c.nombre) + '</option>').join('') + '</select>' : '';
+      const mostrarCurso = D.alcance === 'todos' && D.cursos.length > 1;
+      const aviso = D.errores ? '<p style="font-size:12px; color:#b3261e; margin:0 0 10px;">No se pudo leer la información de ' + D.errores + ' curso(s). Revisa que las reglas de Firestore estén publicadas.</p>' : '';
+      contenedor.innerHTML = '<div class="dash">' + aviso +
+        '<div class="dash-barra">' + opciones +
+          '<input type="search" id="dashBuscar" placeholder="Buscar estudiante o cédula…" value="' + E(D.busqueda) + '">' +
+          '<select id="dashEstado"><option value="">Todos los estados</option>' + Object.keys(DASH_ESTADOS).map(k => '<option value="' + k + '"' + (D.estado === k ? ' selected' : '') + '>' + DASH_ESTADOS[k].t + '</option>').join('') + '</select>' +
+          '<button type="button" class="dash-btn sec" id="dashActualizar">🔄 Actualizar</button>' +
+          '<button type="button" class="dash-btn" id="dashImprimir">🖨️ Imprimir informe</button>' +
+        '</div>' +
+        '<div class="dash-kpis">' +
+          (esAdmin && D.alcance === 'todos' ? kpi(D.cursos.length, 'Cursos', '#025526') : '') +
+          kpi(r.n, 'Matriculados', '#025526') + kpi(r.avance + '%', 'Avance medio', '#43a22e') +
+          kpi(r.sin, 'Sin ingresar', '#8493ab') + kpi(r.curso, 'En curso', '#c47a00') +
+          kpi(r.terminaron, 'Terminaron el curso', '#1b6fb3') + kpi(r.final, 'Hicieron el examen final', '#6a4bb5') +
+          kpi(r.aprobados, 'Aprobados', '#2e8b1f') + kpi(r.reprobados, 'No aprobados', '#b3261e') +
+          kpi(r.notaFinal === null ? '-' : r.notaFinal, 'Nota media del examen final', '#6a4bb5') +
+          kpi(r.horas.toFixed(1) + ' h', 'Horas medias en plataforma', '#43a22e') +
+          kpi(r.inactivos, 'Sin actividad hace 7 días o más', '#b3261e') +
+        '</div>' +
+        '<div class="dash-caja"><h4>📈 Cómo va el avance (' + E(nombreAlcance()) + ')</h4><div class="dash-dist">' + dist + '</div></div>' +
+        (D.cursos.length > 1 && D.alcance === 'todos' ? '<div class="dash-caja"><h4>📚 Resumen por curso</h4><div class="dash-tabla-wrap">' + tablaCursos() + '</div></div>' : '') +
+        '<div class="dash-caja"><h4>👥 Estudiantes (' + lista.length + (lista.length !== base.length ? ' de ' + base.length : '') + ')</h4>' +
+          (esAdmin ? '<p class="dash-ayuda" style="margin:0 0 8px;">En la columna "Licencia" puedes anotar a qué tipo de licencia aspira cada estudiante. Es opcional y se guarda solo al salir de la casilla.</p><datalist id="dashLicencias">' + licUsadas.map(l => '<option value="' + E(l) + '">').join('') + '</datalist>' : '') +
+          '<div class="dash-tabla-wrap"><table class="dash-tabla"><tr><th>Estudiante</th>' + (mostrarCurso ? '<th>Curso</th>' : '') + '<th>Licencia (opcional)</th><th>Avance</th><th>Horas</th><th>Examen final</th><th>Estado</th><th>Último ingreso</th></tr>' +
+          (lista.length ? lista.map(f => '<tr><td><strong>' + E(f.nombre) + '</strong><div style="font-size:11px; color:#8493ab;">' + E(f.tipoDoc) + ': ' + E(f.doc || '-') + '</div></td>' +
+            (mostrarCurso ? '<td>' + E(f.cursoNombre) + '</td>' : '') +
+            '<td>' + (esAdmin ? '<input class="dash-lic" list="dashLicencias" data-uid="' + f.uid + '" value="' + E(f.licencia) + '" placeholder="Ej.: C"><span class="dash-ok" data-ok="' + f.uid + '"></span>' : E(f.licencia || '-')) + '</td>' +
+            '<td>' + barraPct(f.pct) + '</td><td>' + f.horas.toFixed(1) + ' h</td><td>' + (f.finalPresentado ? '<strong>' + f.finalNota + '</strong>/100' : '-') + '</td><td>' + chip(f.estado) + '</td><td>' + (f.ultimaTs ? segHaceCuanto(f.ultimaTs) : 'nunca') + '</td></tr>').join('')
+            : '<tr><td colspan="8" style="color:#8493ab;">No hay estudiantes con ese filtro.</td></tr>') +
+          '</table></div></div>' +
+        '<div class="dash-caja"><h4>📥 Listado en Excel por fechas</h4>' +
+          '<div class="dash-xl"><label>Desde<input type="date" id="dashDesde"></label><label>Hasta<input type="date" id="dashHasta"></label>' +
+          '<label>Tomar en cuenta la fecha de<select id="dashCriterio"><option value="inicio">Inicio del curso</option><option value="fin">Finalización del curso</option><option value="ambas">Inicio o finalización</option></select></label>' +
+          '<button type="button" class="dash-btn" id="dashExcel">📥 Descargar Excel</button></div>' +
+          '<p class="dash-ayuda" id="dashExcelInfo">Curso: ' + E(nombreAlcance()) + '. Si dejas las fechas vacías se incluyen todos. El archivo trae: nombre completo, cédula, tipo de licencia, fecha de inicio, fecha de finalización y profesor asignado (más curso, avance y resultado).</p></div>' +
+        '</div>';
+      enlazar();
+    }
+
+    function enlazar(){
+      const q = (id) => contenedor.querySelector('#' + id);
+      const sel = q('dashAlcance'); if (sel) sel.addEventListener('change', () => { D.alcance = sel.value; render(); });
+      q('dashEstado').addEventListener('change', (e) => { D.estado = e.target.value; render(); });
+      const buscar = q('dashBuscar');
+      buscar.addEventListener('change', () => { D.busqueda = buscar.value; render(); });
+      buscar.addEventListener('keydown', (e) => { if (e.key === 'Enter') { D.busqueda = buscar.value; render(); } });
+      q('dashActualizar').addEventListener('click', async () => { contenedor.firstChild.style.opacity = '.5'; await cargar(true); render(); });
+      q('dashImprimir').addEventListener('click', imprimir);
+      q('dashExcel').addEventListener('click', excel);
+      contenedor.querySelectorAll('.dash-lic').forEach(inp => {
+        inp.addEventListener('change', async () => {
+          const uid = inp.dataset.uid, valor = inp.value.trim();
+          const marca = contenedor.querySelector('[data-ok="' + uid + '"]');
+          try {
+            await updateDoc(doc(db, 'usuarios', uid), { tipoLicencia: valor });
+            D.filas.forEach(f => { if (f.uid === uid) f.licencia = valor; });
+            Object.values(DASH_CACHE).forEach(d => d.estudiantes.forEach(e => { if (e.uid === uid) e.tipoLicencia = valor; }));
+            if (marca) { marca.style.color = '#2e8b1f'; marca.textContent = '✓ guardado'; setTimeout(() => { marca.textContent = ''; }, 2500); }
+          } catch (err) {
+            if (marca) { marca.style.color = '#b3261e'; marca.textContent = 'No se pudo guardar (' + (err && err.code ? err.code : 'error') + ')'; }
+          }
+        });
+      });
+    }
+
+    function filasExcel(){
+      const d1 = q2ms('dashDesde', false), d2 = q2ms('dashHasta', true), crit = contenedor.querySelector('#dashCriterio').value;
+      const dentro = (ms) => !!ms && (d1 === null || ms >= d1) && (d2 === null || ms <= d2);
+      return alcanceFilas().filter(f => {
+        if (d1 === null && d2 === null) return true;
+        if (crit === 'inicio') return dentro(f.inicio);
+        if (crit === 'fin') return dentro(f.fin);
+        return dentro(f.inicio) || dentro(f.fin);
+      }).sort((a, b) => a.cursoNombre.localeCompare(b.cursoNombre, 'es') || a.nombre.localeCompare(b.nombre, 'es'));
+    }
+    function q2ms(id, finDia){
+      const v = contenedor.querySelector('#' + id).value;
+      return v ? new Date(v + (finDia ? 'T23:59:59' : 'T00:00:00')).getTime() : null;
+    }
+    function excel(){
+      const l = filasExcel();
+      const info = contenedor.querySelector('#dashExcelInfo');
+      if (!l.length) { info.style.color = '#b3261e'; info.textContent = 'No hay estudiantes en ese rango de fechas. Cambia las fechas o el criterio e inténtalo de nuevo.'; return; }
+      const filas = [['Nombre Completo', 'Número de Cédula', 'Tipo de licencia', 'Fecha de inicio', 'Fecha de finalización', 'Profesor asignado', 'Curso', 'Avance', 'Resultado']]
+        .concat(l.map(f => [f.nombre, f.doc, f.licencia, dFecha(f.inicio), dFecha(f.fin), f.profesor || 'Sin asignar', f.cursoNombre, f.pct + '%', DASH_ESTADOS[f.estado].t]));
+      const blob = xlsxCrear(filas, [34, 20, 16, 16, 20, 30, 34, 10, 22], 'Estudiantes');
+      const d = contenedor.querySelector('#dashDesde').value, h = contenedor.querySelector('#dashHasta').value;
+      descargarBlob(blob, 'listado_estudiantes_IMASEVI' + (d ? '_desde_' + d : '') + (h ? '_hasta_' + h : '') + '.xlsx');
+      info.style.color = '#2e8b1f'; info.textContent = '✓ Se descargó el Excel con ' + l.length + ' estudiante(s).';
+    }
+
+    function imprimir(){
+      const base = alcanceFilas(), r = dashResumen(base), lista = filtradas();
+      const unico = D.alcance !== 'todos' ? D.cursos.find(c => c.id === D.alcance) : null;
+      const enc = unico ? limpiarEncabezado(unico.encabezadoImpresion || '') : '';
+      const ventana = window.open('', '_blank');
+      if (!ventana) { alert('El navegador bloqueó la ventana de impresión. Permite las ventanas emergentes para este sitio e intenta de nuevo.'); return; }
+      const mostrarCurso = D.alcance === 'todos' && D.cursos.length > 1;
+      const kp = [['Matriculados', r.n], ['Avance medio', r.avance + '%'], ['Sin ingresar', r.sin], ['En curso', r.curso], ['Terminaron', r.terminaron], ['Hicieron examen final', r.final], ['Aprobados', r.aprobados], ['No aprobados', r.reprobados], ['Nota media examen final', r.notaFinal === null ? '-' : r.notaFinal], ['Horas medias', r.horas.toFixed(1) + ' h']];
+      const html = '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Informe del dashboard</title><style>' +
+        '@page{ size:letter; margin:1.2cm; } body{ font-family:Arial,Helvetica,sans-serif; color:#14233a; font-size:11px; margin:0; }' +
+        '.enc{ text-align:center; white-space:pre-line; font-size:12px; margin-bottom:6px; } h1{ font-size:17px; color:#025526; margin:0; text-align:center; } .sub{ text-align:center; color:#5b6b82; margin:2px 0 10px; border-bottom:2px solid #025526; padding-bottom:8px; }' +
+        '.k{ display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin-bottom:12px; } .k div{ border:1px solid #cfd8e3; border-radius:6px; padding:6px 8px; } .k b{ display:block; font-size:16px; color:#025526; } .k span{ font-size:9.5px; color:#5b6b82; }' +
+        'h2{ font-size:12.5px; color:#025526; margin:12px 0 4px; } table{ width:100%; border-collapse:collapse; } th{ background:#e8f0ea; text-align:left; padding:4px 5px; font-size:10px; } td{ padding:4px 5px; border-top:1px solid #dde4ec; font-size:10.5px; } tr{ page-break-inside:avoid; }' +
+        '</style></head><body>' + (enc ? '<div class="enc">' + E(enc) + '</div>' : '') +
+        '<h1>Informe del dashboard</h1><div class="sub">' + E(nombreAlcance()) + ' · Generado el ' + new Date().toLocaleDateString('es-PA', { day: 'numeric', month: 'long', year: 'numeric' }) + (D.estado ? ' · Filtro: ' + E(DASH_ESTADOS[D.estado].t) : '') + '</div>' +
+        '<div class="k">' + kp.map(([t, v]) => '<div><b>' + v + '</b><span>' + t + '</span></div>').join('') + '</div>' +
+        (D.cursos.length > 1 && D.alcance === 'todos' ? '<h2>Resumen por curso</h2>' + tablaCursos() : '') +
+        '<h2>Estudiantes (' + lista.length + ')</h2><table><tr><th>Estudiante</th><th>Documento</th>' + (mostrarCurso ? '<th>Curso</th>' : '') + '<th>Licencia</th><th>Avance</th><th>Examen final</th><th>Estado</th></tr>' +
+        lista.map(f => '<tr><td>' + E(f.nombre) + '</td><td>' + E(f.doc || '-') + '</td>' + (mostrarCurso ? '<td>' + E(f.cursoNombre) + '</td>' : '') + '<td>' + E(f.licencia || '-') + '</td><td>' + f.pct + '%</td><td>' + (f.finalPresentado ? f.finalNota + '/100' : '-') + '</td><td>' + E(DASH_ESTADOS[f.estado].t) + '</td></tr>').join('') +
+        '</table></body></html>';
+      ventana.document.open(); ventana.document.write(html); ventana.document.close();
+      setTimeout(() => { try { ventana.focus(); ventana.print(); } catch (err) { /* el usuario puede imprimir a mano */ } }, 400);
+    }
+
+    await cargar(false);
+    render();
   }
 
   function iniciarListaCursos(){
