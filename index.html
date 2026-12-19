@@ -4684,14 +4684,15 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
                   tituloExamen: r.titulo,
                   puntaje: r.puntaje,
                   aprobado: r.aprobado,
-                  detalle: r.detalle || []
+                  detalle: r.detalle || [],
+                  profesorNombre: curso.profesorNombre || ''
                 });
                 return `
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:5px 0; font-size:12.5px; border-top:1px solid var(--line);">
                   <span>${r.titulo}</span>
                   <div style="display:flex; align-items:center; gap:8px;">
                     <span style="font-weight:700; color:${r.aprobado ? 'var(--teal)' : 'var(--danger)'};">${r.puntaje}/100 ${r.aprobado ? '✓ Aprobado' : '✗ No aprobado'}</span>
-                    <button type="button" class="examen-imprimir-btn" data-print-idx="${idx}" title="Imprimir este examen" style="background:none; border:1px solid var(--line); border-radius:6px; padding:3px 6px; cursor:pointer; font-size:11px;">🖨️</button>
+                    <button type="button" class="examen-imprimir-btn" data-print-idx="${idx}" title="Imprimir este examen en una hoja carta, con firmas" style="background:var(--ink); color:#fff; border:none; border-radius:999px; padding:5px 12px; cursor:pointer; font-size:11.5px; font-weight:700; white-space:nowrap;">🖨️ Imprimir</button>
                   </div>
                 </div>
               `;
@@ -7841,7 +7842,8 @@ CONTENIDO DEL CURSO (aquí empieza):
 
   // Abre una ventana con el examen en formato de una sola hoja, con el encabezado manual
   // arriba y los datos del estudiante, listo para imprimir. Solo lo usa el Administrador.
-  async function imprimirResultadoExamen({ nombreEstudiante, tipoDocumentoLabel, numeroDocumento, cursoNombre, cursoId, tituloExamen, puntaje, aprobado, detalle }){
+  async function imprimirResultadoExamen({ nombreEstudiante, tipoDocumentoLabel, numeroDocumento, cursoNombre, cursoId, tituloExamen, puntaje, aprobado, detalle, profesorNombre }){
+    const E = escaparHtmlImp;
     let encabezadoTexto = '';
     try {
       if (cursoId) {
@@ -7863,100 +7865,126 @@ CONTENIDO DEL CURSO (aquí empieza):
     }
 
     const fecha = new Date().toLocaleDateString('es-PA', { day: 'numeric', month: 'long', year: 'numeric' });
+    const lista = detalle || [];
+    const color = aprobado ? '#43a22e' : '#b3261e';
 
-    // El tamaño de letra de las preguntas se ajusta según cuántas haya, para que todo
-    // quepa en una sola hoja tamaño carta.
-    const cantidad = (detalle || []).length;
-    // Parte en 11.5 px y, si no cabe, baja de a poco (nunca menos de 10 px) hasta que quepa.
-    const fuentePregunta = 11.5;
-    const espaciado = 7;
+    // Versión completa: cada pregunta con todas sus opciones, la correcta y la que eligió el estudiante
+    const htmlCompleto = lista.map((d, i) => {
+      const ops = d.tipo === 'vf' ? ['Verdadero', 'Falso'] : (d.opciones || null);
+      const cabeza = `<span class="num ${d.esCorrecta ? 'bien' : 'mal'}">${i + 1}.</span> ${E(d.enunciado)}`;
+      if (!ops) return `<div class="pregunta">${cabeza}<div class="compacta"><span class="correcta">✔ Correcta: ${E(d.respuestaCorrectaTexto)}</span>${!d.esCorrecta ? ` <span class="elegida">✘ Eligió: ${E(d.respuestaElegidaTexto)}</span>` : ''}</div></div>`;
+      const filas = ops.map((o, k) => {
+        const esC = o === d.respuestaCorrectaTexto;
+        const esE = o === d.respuestaElegidaTexto;
+        const cls = esC ? 'op c' : (esE ? 'op e' : 'op');
+        const marca = esC ? ' ✔' : (esE ? ' ✘' : '');
+        return `<span class="${cls}">${'ABCDEFGH'[k] || (k + 1)}) ${E(o)}${marca}${esE && esC ? ' (su respuesta)' : ''}</span>`;
+      }).join('');
+      return `<div class="pregunta">${cabeza}<div class="ops">${filas}</div>${d.respuestaElegidaTexto === '(sin responder)' ? '<div class="compacta"><span class="elegida">Sin responder</span></div>' : ''}</div>`;
+    }).join('');
 
-    const preguntasHtml = (detalle || []).map((d, i) => `
-      <div class="pregunta">
-        <span class="num">${i + 1}.</span> ${d.enunciado}
-        <div class="respuestas">
-          <span class="correcta">✔ Correcta: ${d.respuestaCorrectaTexto}</span>
-          ${!d.esCorrecta ? `<span class="elegida">✘ Eligió: ${d.respuestaElegidaTexto}</span>` : ''}
-        </div>
-      </div>
-    `).join('');
+    // Versión compacta (respaldo si son demasiadas preguntas): solo la correcta y, si falló, lo que eligió
+    const htmlCompacto = lista.map((d, i) => `
+      <div class="pregunta"><span class="num ${d.esCorrecta ? 'bien' : 'mal'}">${i + 1}.</span> ${E(d.enunciado)}
+        <div class="compacta"><span class="correcta">✔ Correcta: ${E(d.respuestaCorrectaTexto)}</span>${!d.esCorrecta ? ` <span class="elegida">✘ Eligió: ${E(d.respuestaElegidaTexto)}</span>` : ''}</div>
+      </div>`).join('');
 
     ventana.document.write(`
       <!DOCTYPE html>
       <html lang="es">
       <head>
         <meta charset="UTF-8">
-        <title>Examen · ${nombreEstudiante}</title>
+        <title>Examen · ${E(nombreEstudiante)}</title>
         <style>
           @page { size: letter; margin: 1.3cm; }
           * { box-sizing: border-box; }
           body { font-family: 'Georgia', 'Times New Roman', serif; color: #16233d; padding: 0; margin: 0; }
-          .encabezado { white-space: pre-wrap; text-align: center; border-bottom: 2px solid #025526; padding-bottom: 10px; margin-bottom: 14px; font-size: 12.5px; }
-          h1 { font-size: 17px; color: #025526; text-align: center; margin: 0 0 2px; }
-          .subtitulo { text-align: center; color: #5b6b87; font-size: 11px; margin: 0 0 12px; }
-          table { width: 100%; border-collapse: collapse; margin-bottom: 12px; table-layout: fixed; }
-          td { padding: 5px 8px; border: 1px solid #c3cbda; font-size: 11.5px; }
+          #hoja { display: flex; flex-direction: column; }
+          .encabezado { white-space: pre-wrap; text-align: center; border-bottom: 2px solid #025526; padding-bottom: 8px; margin-bottom: 10px; font-size: 12px; }
+          h1 { font-size: 16px; color: #025526; text-align: center; margin: 0 0 2px; }
+          .subtitulo { text-align: center; color: #5b6b87; font-size: 10.5px; margin: 0 0 8px; }
+          table { width: 100%; border-collapse: collapse; margin-bottom: 8px; table-layout: fixed; }
+          td { padding: 4px 8px; border: 1px solid #c3cbda; font-size: 11px; word-wrap: break-word; }
           td.etiqueta { font-weight: 700; background: #f4f7fb; }
-          td { word-wrap: break-word; }
-          .resultado { display: flex; justify-content: center; align-items: baseline; gap: 10px; margin: 10px 0 14px; }
-          .puntaje { font-size: 24px; font-weight: 700; color: ${aprobado ? '#43a22e' : '#b3261e'}; margin: 0; }
-          .estado { font-size: 13px; font-weight: 700; color: ${aprobado ? '#43a22e' : '#b3261e'}; margin: 0; }
-          .preguntas-titulo { font-size: 12px; font-weight: 700; color: var(--ink); border-bottom: 1px solid #c3cbda; padding-bottom: 4px; margin-bottom: ${espaciado}px; }
-          .pregunta { font-size: ${fuentePregunta}px; line-height: 1.3; margin-bottom: ${espaciado}px; }
-          .pregunta .num { font-weight: 700; }
-          .pregunta { break-inside: avoid; }
-          .respuestas { padding-left: 14px; }
-          .respuestas .correcta { color: #1f7a3d; margin-right: 14px; }
-          .respuestas .elegida { color: #b3261e; }
-          .fecha { text-align: right; font-size: 10px; color: #8493ab; margin-top: 10px; }
+          .resultado { display: flex; justify-content: center; align-items: baseline; gap: 10px; margin: 4px 0 8px; }
+          .puntaje { font-size: 22px; font-weight: 700; color: ${color}; margin: 0; }
+          .estado { font-size: 12.5px; font-weight: 700; color: ${color}; margin: 0; }
+          .preguntas-titulo { font-size: 11.5px; font-weight: 700; border-bottom: 1px solid #c3cbda; padding-bottom: 3px; margin-bottom: 5px; display: flex; justify-content: space-between; }
+          .leyenda { font-weight: 400; font-size: 9.5px; color: #5b6b87; }
+          .pregunta { break-inside: avoid; font-size: 11px; line-height: 1.25; margin-bottom: 5px; }
+          .num { font-weight: 700; } .num.bien { color: #1f7a3d; } .num.mal { color: #b3261e; }
+          .ops { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; padding-left: 12px; }
+          .op { display: block; } .op.c { color: #1f7a3d; font-weight: 700; } .op.e { color: #b3261e; font-weight: 700; text-decoration: underline; }
+          .op.c.e, .op.e.c { color: #1f7a3d; }
+          .compacta { padding-left: 12px; } .correcta { color: #1f7a3d; margin-right: 12px; } .elegida { color: #b3261e; }
+          #firmas { margin-top: auto; padding-top: 22px; display: flex; justify-content: space-between; gap: 60px; }
+          .firma { flex: 1; text-align: center; font-size: 10.5px; }
+          .firma .linea { border-top: 1.2px solid #16233d; margin-top: 34px; padding-top: 3px; font-weight: 700; }
+          .firma .sub { color: #5b6b87; font-size: 9.5px; }
+          .fecha { text-align: center; font-size: 9px; color: #8493ab; margin-top: 8px; }
         </style>
       </head>
       <body>
-        ${encabezadoTexto ? `<div class="encabezado">${encabezadoTexto}</div>` : ''}
-        <h1>${tituloExamen}</h1>
-        <p class="subtitulo">Resultado del examen · ${cursoNombre}</p>
-        <table>
-          <colgroup><col style="width:14%"><col style="width:38%"><col style="width:10%"><col style="width:38%"></colgroup>
-          <tr><td class="etiqueta">Nombre completo</td><td>${nombreEstudiante}</td><td class="etiqueta">${tipoDocumentoLabel}</td><td>${numeroDocumento || '-'}</td></tr>
-          <tr><td class="etiqueta">Curso</td><td>${cursoNombre}</td><td class="etiqueta">Examen</td><td>${tituloExamen}</td></tr>
-        </table>
-        <div class="resultado">
-          <p class="puntaje">${puntaje} / 100</p>
-          <p class="estado">${aprobado ? 'APROBADO' : 'NO APROBADO'}</p>
+        <div id="hoja">
+          <div id="cuerpo">
+            ${encabezadoTexto ? `<div class="encabezado">${E(encabezadoTexto)}</div>` : ''}
+            <h1>${E(tituloExamen)}</h1>
+            <p class="subtitulo">Resultado del examen · ${E(cursoNombre)}</p>
+            <table>
+              <colgroup><col style="width:14%"><col style="width:38%"><col style="width:10%"><col style="width:38%"></colgroup>
+              <tr><td class="etiqueta">Nombre completo</td><td>${E(nombreEstudiante)}</td><td class="etiqueta">${E(tipoDocumentoLabel)}</td><td>${E(numeroDocumento || '-')}</td></tr>
+              <tr><td class="etiqueta">Curso</td><td>${E(cursoNombre)}</td><td class="etiqueta">Examen</td><td>${E(tituloExamen)}</td></tr>
+            </table>
+            <div class="resultado"><p class="puntaje">${puntaje} / 100</p><p class="estado">${aprobado ? 'APROBADO' : 'NO APROBADO'}</p></div>
+            ${lista.length ? `<div class="preguntas-titulo"><span>Preguntas y respuestas (${lista.length})</span><span class="leyenda">✔ respuesta correcta · ✘ respuesta del estudiante (incorrecta)</span></div><div id="listaPreguntas"></div>` : ''}
+          </div>
+          <div id="firmas">
+            <div class="firma"><div class="linea">${E(nombreEstudiante)}</div><div class="sub">Firma del estudiante · ${E(tipoDocumentoLabel)} ${E(numeroDocumento || '')}</div></div>
+            <div class="firma"><div class="linea">${E(profesorNombre || '')}&nbsp;</div><div class="sub">Firma del profesor(a)</div></div>
+          </div>
+          <p class="fecha">Impreso el ${fecha}</p>
         </div>
-        ${cantidad > 0 ? `<div class="preguntas-titulo">Preguntas y respuestas</div><div id="listaPreguntas">${preguntasHtml}</div>` : ''}
-        <p class="fecha">Impreso el ${fecha}</p>
       </body>
       </html>
     `);
     ventana.document.close();
     ventana.focus();
-    // Ajuste para una sola hoja: alto útil de una carta (27.94 cm) menos márgenes (2.6 cm)
+
+    // Ajuste automático para que TODO (preguntas y firmas) quepa en una sola hoja carta.
+    // Orden de intentos: versión completa (con opciones) en 1 columna, luego en 2 columnas;
+    // si aun así hay que bajar de 10 px, se usa la versión compacta.
     setTimeout(() => {
       try {
-        const limite = (27.94 - 2.6) / 2.54 * 96 - 6;
-        const cuerpo = ventana.document.body;
-        cuerpo.style.width = '18.99cm'; // ancho real de impresión (carta menos márgenes), para medir bien
-        const preguntas = Array.from(ventana.document.querySelectorAll('.pregunta'));
-        const aplicar = (fuente, esp, interlineado) => preguntas.forEach(el => {
-          el.style.fontSize = fuente + 'px';
-          el.style.marginBottom = esp + 'px';
-          el.style.lineHeight = interlineado;
-        });
-        let fuente = 11.5, esp = 7, lh = 1.3;
-        aplicar(fuente, esp, lh);
-        while (cuerpo.scrollHeight > limite && fuente > 10) { fuente -= 0.5; esp = Math.max(3, esp - 0.5); aplicar(fuente, esp, lh); }
-        // Si con 10 px todavía no cabe (muchas preguntas), se pasan a dos columnas
-        if (cuerpo.scrollHeight > limite) {
-          const lista = ventana.document.getElementById('listaPreguntas');
-          if (lista) { lista.style.columnCount = 2; lista.style.columnGap = '20px'; }
-          fuente = 11; esp = 6; lh = 1.3; aplicar(fuente, esp, lh);
-          while (cuerpo.scrollHeight > limite && fuente > 10) { fuente -= 0.5; esp = Math.max(3, esp - 0.5); aplicar(fuente, esp, lh); }
+        const d = ventana.document;
+        const limite = (27.94 - 2.6) / 2.54 * 96 - 8;
+        d.body.style.width = '18.99cm';
+        const cuerpo = d.getElementById('cuerpo'), firmas = d.getElementById('firmas'), cont = d.getElementById('listaPreguntas');
+        const cabe = () => cuerpo.scrollHeight + firmas.offsetHeight + 26 <= limite;
+        const aplicar = (fuente, esp, lh, cols) => {
+          cont.style.columnCount = cols; cont.style.columnGap = '18px';
+          d.querySelectorAll('.pregunta').forEach(el => { el.style.fontSize = fuente + 'px'; el.style.marginBottom = esp + 'px'; el.style.lineHeight = lh; });
+        };
+        const intentar = (minFuente) => {
+          for (const cols of [1, 2]) {
+            for (let f = 11.5; f >= minFuente; f -= 0.5) {
+              aplicar(f, Math.max(2, f / 2 - 1), 1.22, cols);
+              if (cabe()) return true;
+            }
+          }
+          return false;
+        };
+        if (cont) {
+          cont.innerHTML = htmlCompleto;
+          if (!intentar(10)) {
+            cont.innerHTML = htmlCompacto;
+            if (!intentar(10)) {
+              // Último recurso (exámenes enormes): se baja de 10 px solo lo necesario
+              let f = 10;
+              while (!cabe() && f > 7.5) { f -= 0.5; aplicar(f, 2, 1.15, 2); }
+            }
+          }
         }
-        while (cuerpo.scrollHeight > limite && (esp > 1 || lh > 1.15)) { esp = Math.max(1, esp - 0.5); lh = Math.max(1.15, lh - 0.02); aplicar(fuente, esp, lh); }
-        // Último recurso (exámenes enormes): se baja de 10 px solo lo necesario para que quepa en una hoja
-        while (cuerpo.scrollHeight > limite && fuente > 8) { fuente -= 0.5; aplicar(fuente, esp, lh); }
-        cuerpo.style.width = '';
+        d.body.style.width = '';
       } catch (err) { /* si falla el ajuste, se imprime igual */ }
       ventana.print();
     }, 300);
