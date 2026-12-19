@@ -860,6 +860,25 @@ div[style*="max-width:640px"][style*="box-shadow"], .ruta-hoja{
 #contenidoSiguienteBtn.pulso{ animation:lecPulso 1.3s ease-out infinite; transform:scale(1.06); }
 .vid-sonido{ display:block; margin:12px auto 0; padding:14px 22px; border:none; border-radius:999px; background:#f59e0b; color:#fff; font-weight:800; font-size:15px; cursor:pointer; box-shadow:0 8px 20px rgba(245,158,11,.4); animation:lecPulso 1.4s ease-out infinite; }
 .vid-aviso{ text-align:center; font-size:13px; color:#51607d; margin:12px 0 0; line-height:1.5; }
+
+/* Vista previa para el Administrador */
+.vp-overlay{ position:fixed; inset:0; z-index:9990; background:linear-gradient(160deg,#e6f4f1,#eef2ff); display:flex; flex-direction:column; --acento:#0ea5a4; }
+.vp-top{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 14px; background:#fff; border-bottom:1px solid var(--line); box-shadow:0 4px 14px rgba(22,35,61,.06); }
+.vp-top .vp-tit{ font-weight:800; font-size:13.5px; color:var(--ink); }
+.vp-top select{ flex:1; min-width:160px; max-width:420px; padding:8px 10px; border:1px solid var(--line); border-radius:10px; font-size:13px; background:#fff; }
+.vp-top button, .vp-nav button{ padding:9px 16px; border-radius:999px; border:1px solid var(--line); background:#fff; font-weight:700; font-size:13px; cursor:pointer; color:var(--ink); }
+.vp-aviso{ background:#fffbeb; color:#92400e; font-size:12px; text-align:center; padding:6px 10px; border-bottom:1px solid #fde68a; }
+.vp-main{ flex:1; overflow-y:auto; padding:18px 14px 28px; }
+.vp-col{ max-width:760px; margin:0 auto; }
+.vp-ruta{ font-size:11.5px; color:#51607d; margin-bottom:10px; font-weight:600; }
+.vp-nav{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; background:#fff; border-top:1px solid var(--line); }
+.vp-nav .vp-sig{ background:var(--acento); color:#fff; border:none; box-shadow:0 6px 16px color-mix(in srgb, var(--acento) 40%, transparent); }
+.vp-nav button[disabled]{ opacity:.4; cursor:not-allowed; }
+.vp-carga{ margin:auto; font-weight:700; color:#51607d; }
+.vp-preg{ background:#fff; border:1px solid var(--line); border-radius:18px; padding:14px 16px; margin-bottom:12px; }
+.vp-preg .ex-enun{ font-size:15.5px; margin:0 0 10px; }
+.vp-preg .ex-opc{ cursor:default; padding-top:9px; padding-bottom:9px; margin-bottom:6px; font-size:14px; }
+.vp-etq{ display:inline-block; padding:4px 12px; border-radius:999px; font-size:11.5px; font-weight:800; margin-bottom:10px; }
 </style>
 </head>
 <body>
@@ -1997,7 +2016,10 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
             <div class="course-name">${curso.nombre}</div>
             <div class="course-hours">Mínimo ${curso.horasMinimas} horas</div>
           </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
+          <button type="button" class="preview-curso-btn" data-curso-id="${curso.id}" title="Ver el curso como lo ve el estudiante" style="background:var(--ink); border:none; border-radius:8px; color:#fff; font-size:12px; font-weight:700; padding:7px 12px; cursor:pointer; white-space:nowrap;">👁️ Ver como estudiante</button>
           <button type="button" class="delete-curso-btn" data-curso-id="${curso.id}" data-curso-nombre="${String(curso.nombre).replace(/"/g, '&quot;')}" title="Eliminar curso" style="background:none; border:1px solid var(--line); border-radius:8px; color:var(--danger); font-size:12px; padding:6px 10px; cursor:pointer; white-space:nowrap;">🗑️ Eliminar</button>
+          </div>
         </div>
         <div style="font-size:11.5px; color:#8493ab;">Sigue las pestañas en orden. Solo se muestra una a la vez.</div>
         <div class="curso-tabs">
@@ -3172,6 +3194,134 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
     }
     return flat;
   }
+
+  // ----- Vista previa: el Administrador ve el curso tal como lo ve el estudiante (sin guardar nada) -----
+  async function abrirVistaPreviaCurso(cursoId){
+    const E = escaparHtmlImp;
+    const ov = document.createElement('div');
+    ov.className = 'vp-overlay';
+    ov.innerHTML = '<div class="vp-carga">Preparando la vista previa…</div>';
+    document.body.appendChild(ov);
+    const cerrar = () => { ov.remove(); document.removeEventListener('keydown', teclas); };
+    function teclas(e){ if (e.key === 'Escape') cerrar(); else if (e.key === 'ArrowRight') ir(pos + 1); else if (e.key === 'ArrowLeft') ir(pos - 1); }
+    let pos = 0, pantallas = [], nombresModulo = [];
+    let ir = () => {};
+    try {
+      const [flat, mods, cursoSnap, pregSnap] = await Promise.all([
+        cargarContenidoDelCurso(cursoId),
+        cargarEstructuraExistente(cursoId),
+        getDoc(doc(db, 'cursos', cursoId)),
+        getDocs(query(collection(db, 'preguntas'), where('cursoId', '==', cursoId)))
+      ]);
+      const maxFinal = (cursoSnap.exists() && cursoSnap.data().maxPreguntasFinal) || 20;
+      const pregs = pregSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      const delNivel = (nivel, id) => pregs.filter(p => p.nivel === nivel && p.nivelId === id);
+      const bancoFinal = pregs.filter(p => p.nivel === 'curso' || p.nivelId === cursoId);
+      const idsAct = new Set();
+      flat.forEach(it => { if (!String(it.subtemaId).startsWith('intro_')) idsAct.add('subtema_' + it.subtemaId); if (!String(it.temaId).startsWith('intro_')) idsAct.add('tema_' + it.temaId); });
+      const acts = {};
+      await Promise.all(Array.from(idsAct).map(async id => { try { const s = await getDoc(doc(db, 'actividades', id)); if (s.exists() && s.data().enunciado) acts[id] = s.data().enunciado; } catch (e) {} }));
+      nombresModulo = Array.from(new Set(flat.map(x => x.moduloNombre)));
+      const nombreMod = (id) => (mods.find(m => m.id === id) || {}).nombre || '';
+      const nombreTema = (id) => { for (const m of mods) { const t = m.temas.find(x => x.id === id); if (t) return t.nombre; } return ''; };
+      flat.forEach((it, i) => {
+        const sig = flat[i + 1];
+        pantallas.push({ tipo: 'bloque', it, modulo: it.moduloNombre, ruta: [it.moduloNombre, it.temaNombre, it.subtemaNombre].join(' › ') });
+        const subReal = !String(it.subtemaId).startsWith('intro_'), temaReal = !String(it.temaId).startsWith('intro_');
+        if ((!sig || sig.subtemaId !== it.subtemaId) && subReal && acts['subtema_' + it.subtemaId]) {
+          pantallas.push({ tipo: 'reflexion', texto: acts['subtema_' + it.subtemaId], modulo: it.moduloNombre, ruta: `${it.moduloNombre} › ${it.temaNombre} › ${it.subtemaNombre} › Reflexión` });
+        }
+        if ((!sig || sig.temaId !== it.temaId) && temaReal) {
+          if (acts['tema_' + it.temaId]) pantallas.push({ tipo: 'actividad', texto: acts['tema_' + it.temaId], modulo: it.moduloNombre, ruta: `${it.moduloNombre} › ${it.temaNombre} › Actividad de aprendizaje` });
+          const r = delNivel('tema', it.temaId);
+          if (r.length) pantallas.push({ tipo: 'preguntas', titulo: 'Retroalimentación del tema (repaso, sin nota)', nota: `El estudiante responde ${r.length} pregunta(s) y ve enseguida si acertó.`, preguntas: r, modulo: it.moduloNombre, ruta: `${it.moduloNombre} › ${it.temaNombre} › Retroalimentación` });
+        }
+        if (!sig || sig.moduloId !== it.moduloId) {
+          const r = delNivel('modulo', it.moduloId);
+          if (r.length) pantallas.push({ tipo: 'preguntas', titulo: 'Examen del módulo (lleva nota, aprueba con 70)', nota: `El estudiante responde ${r.length} pregunta(s). La nota se muestra al final.`, preguntas: r, modulo: it.moduloNombre, ruta: `${it.moduloNombre} › Examen del módulo` });
+        }
+      });
+      const ult = flat[flat.length - 1];
+      const modFinal = ult ? ult.moduloNombre : '';
+      if (bancoFinal.length) pantallas.push({ tipo: 'preguntas', titulo: 'Examen final del curso (lleva nota)', nota: `Banco de ${bancoFinal.length} pregunta(s). Cada estudiante recibe ${Math.min(maxFinal, bancoFinal.length)} al azar.`, preguntas: bancoFinal, modulo: modFinal, ruta: 'Examen final del curso' });
+      else if (mods.some(m => delNivel('modulo', m.id).length)) pantallas.push({ tipo: 'aviso', texto: `El examen final no tiene banco propio: tomará hasta ${maxFinal} preguntas al azar de los exámenes de los módulos.`, modulo: modFinal, ruta: 'Examen final del curso' });
+      pantallas.push({ tipo: 'fin', modulo: modFinal, ruta: 'Fin del curso' });
+    } catch (err) {
+      ov.innerHTML = '<div class="vp-carga">No se pudo preparar la vista previa. Revisa tu conexión.<br><br><button type="button" id="vpCerrarErr" style="padding:9px 16px; border-radius:999px; border:1px solid var(--line); background:#fff; font-weight:700;">Cerrar</button></div>';
+      ov.querySelector('#vpCerrarErr').addEventListener('click', cerrar);
+      return;
+    }
+    if (pantallas.length <= 1) {
+      ov.innerHTML = '<div class="vp-carga">Este curso todavía no tiene contenido.<br><br><button type="button" id="vpCerrarErr" style="padding:9px 16px; border-radius:999px; border:1px solid var(--line); background:#fff; font-weight:700;">Cerrar</button></div>';
+      ov.querySelector('#vpCerrarErr').addEventListener('click', cerrar);
+      return;
+    }
+    // Lista para saltar a cualquier parte
+    const opciones = [];
+    pantallas.forEach((p, i) => { if (i === 0 || p.ruta.split(' › ').slice(0, 3).join() !== pantallas[i - 1].ruta.split(' › ').slice(0, 3).join() || p.tipo !== 'bloque') opciones.push(`<option value="${i}">${E(p.tipo === 'bloque' ? p.ruta : '   ↳ ' + p.ruta.split(' › ').slice(-1)[0])}</option>`); });
+    ov.innerHTML = `
+      <div class="vp-top"><span class="vp-tit">👁️ Vista previa como estudiante</span><select class="vp-sel">${opciones.join('')}</select><button type="button" class="vp-cerrar">✖ Cerrar</button></div>
+      <div class="vp-aviso">Solo es una vista previa: no se guarda avance, tiempo ni respuestas. Las reflexiones y los exámenes se muestran sin poder contestarse.</div>
+      <div class="vp-main"><div class="vp-col"></div></div>
+      <div class="vp-nav"><button type="button" class="vp-ant">← Anterior</button><span class="vp-cnt" style="font-size:12px; font-weight:700; color:#7a89a3;"></span><button type="button" class="vp-sig">Siguiente →</button></div>`;
+    const col = ov.querySelector('.vp-col'), sel = ov.querySelector('.vp-sel'), main = ov.querySelector('.vp-main');
+    const antB = ov.querySelector('.vp-ant'), sigB = ov.querySelector('.vp-sig'), cnt = ov.querySelector('.vp-cnt');
+    const preguntaHtml = (p, k) => {
+      const ops = p.tipo === 'vf' ? ['Verdadero', 'Falso'] : (p.opciones || []);
+      const ok = (i) => (p.tipo === 'vf' ? (i === 0) : i) === p.respuestaCorrecta;
+      return `<div class="vp-preg"><div class="ex-enun">${k + 1}. ${E(p.enunciado)}</div>${ops.map((o, i) => `<div class="ex-opc ${ok(i) ? 'ok' : ''}" data-l="${'ABCDEFGH'[i] || i + 1}">${E(o)}</div>`).join('')}</div>`;
+    };
+    function pintar(){
+      const p = pantallas[pos];
+      const idxMod = Math.max(0, nombresModulo.indexOf(p.modulo));
+      ov.style.setProperty('--acento', LEC_PALETA[idxMod % LEC_PALETA.length]);
+      let html = `<div class="vp-ruta">${E(p.ruta)}</div>`;
+      if (p.tipo === 'bloque') {
+        const it = p.it;
+        const mismo = (x) => x.moduloId === it.moduloId && x.temaId === it.temaId && x.subtemaId === it.subtemaId;
+        const misBloques = pantallas.filter(q => q.tipo === 'bloque' && mismo(q.it));
+        const posSub = misBloques.indexOf(p) + 1;
+        const meta = `<div class="lec-meta"><span>Pantalla ${posSub} de ${misBloques.length}</span><span class="lec-dots">${misBloques.map((_, k) => `<i class="${k + 1 === posSub ? 'on' : (k + 1 < posSub ? 'hecho' : '')}"></i>`).join('')}</span></div>`;
+        if (it.bloque.tipo === 'video') {
+          const v = construirVisorDeVideo(it.bloque.contenido);
+          html += `<div class="lec-card">${meta}${v || '<p style="color:var(--danger);">Este enlace de video no se reconoce (usa YouTube o Google Drive).</p>'}<p class="vid-aviso">▶️ Así se ve el video. El alumno tendrá abajo el botón Continuar.</p></div>`;
+        } else if (it.bloque.tipo === 'imagen') {
+          html += `<div class="lec-card">${meta}<figure class="lec-fig"><img class="lec-img" src="${E(it.bloque.contenido)}" alt="Imagen"><small>🔍 Toca la imagen para verla en grande</small></figure></div>`;
+        } else {
+          const primero = !misBloques.slice(0, posSub - 1).some(q => q.it.bloque.tipo === 'texto');
+          html += `<div class="lec-card">${meta}<div class="lec-texto">${renderTextoLeccion(it.bloque.contenido, primero)}</div></div>`;
+        }
+      } else if (p.tipo === 'reflexion' || p.tipo === 'actividad') {
+        const lineas = p.texto.split('\n').map(l => l.trim()).filter(Boolean);
+        const lista = p.tipo === 'reflexion' && lineas.length > 1 && lineas.every(l => /^\d+[.)]\s+/.test(l)) ? lineas.map(l => l.replace(/^\d+[.)]\s+/, '')) : [p.texto];
+        html += `<div class="ref-card" style="margin:0 auto;"><div class="ref-emoji">${p.tipo === 'reflexion' ? '💭' : '🎯'}</div><h3>${p.tipo === 'reflexion' ? 'Momento de reflexión' : 'Actividad de aprendizaje'}</h3><div class="ref-sub">Así la ve el estudiante</div>` +
+          lista.map((q, k) => `<div class="ref-preg"><div class="q">${lista.length > 1 ? (k + 1) + '. ' : ''}${E(q).replace(/\n/g, '<br>')}</div><textarea disabled placeholder="Aquí escribe su respuesta el estudiante…"></textarea></div>`).join('') + '</div>';
+      } else if (p.tipo === 'preguntas') {
+        html += `<span class="vp-etq" style="background:color-mix(in srgb, var(--acento) 14%, #fff); color:var(--acento);">📝 ${E(p.titulo)}</span><p class="vid-aviso" style="text-align:left; margin:0 0 12px;">${E(p.nota)} La respuesta correcta está marcada en verde.</p>` + p.preguntas.map(preguntaHtml).join('');
+      } else if (p.tipo === 'aviso') {
+        html += `<div class="lec-card"><p>ℹ️ ${E(p.texto)}</p></div>`;
+      } else {
+        html += `<div class="lec-card" style="text-align:center;"><div style="font-size:44px;">🎓</div><h3>¡Fin del curso!</h3><p>Aquí el estudiante ve la pantalla de cierre y su resultado.</p></div>`;
+      }
+      col.innerHTML = html;
+      main.scrollTop = 0;
+      sel.value = String((() => { let v = 0; opciones.forEach(o => { const n = Number(/value="(\d+)"/.exec(o)[1]); if (n <= pos) v = n; }); return v; })());
+      antB.disabled = pos === 0;
+      sigB.disabled = pos === pantallas.length - 1;
+      cnt.textContent = `${pos + 1} / ${pantallas.length}`;
+    }
+    ir = (n) => { if (n < 0 || n >= pantallas.length) return; pos = n; pintar(); };
+    antB.addEventListener('click', () => ir(pos - 1));
+    sigB.addEventListener('click', () => ir(pos + 1));
+    sel.addEventListener('change', () => ir(Number(sel.value)));
+    ov.querySelector('.vp-cerrar').addEventListener('click', cerrar);
+    document.addEventListener('keydown', teclas);
+    pintar();
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('.preview-curso-btn');
+    if (b) abrirVistaPreviaCurso(b.dataset.cursoId);
+  });
 
   const LEC_PALETA = ['#0ea5a4', '#6366f1', '#f59e0b', '#ec4899', '#10b981', '#3b82f6'];
   const LEC_ICONOS = ['📘', '🧭', '🧪', '🎯', '🚀', '🌟'];
@@ -6210,6 +6360,7 @@ CONTENIDO DEL CURSO (aquí empieza):
         <div class="imp-copiado" style="display:none; font-size:12px; color:var(--teal); margin-top:6px;"></div>
       </details>
 
+      <button type="button" class="preview-curso-btn" data-curso-id="${cursoId}" style="${estiloBtn} margin-bottom:10px; background:var(--ink); color:#fff;">👁️ Ver el curso como lo verá el estudiante</button>
       <details class="imp-gen" style="background:#fffbeb; border:1px solid #fde68a; border-radius:16px; padding:10px 14px; margin-bottom:12px;">
         <summary style="cursor:pointer; font-weight:700; font-size:13px;">🧠 Crear las preguntas de los exámenes automáticamente con una IA (curso ya cargado)</summary>
         <ol style="font-size:12.5px; line-height:1.65; margin:8px 0 8px 18px; padding:0; color:var(--ink-soft);">
