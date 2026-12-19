@@ -3216,7 +3216,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
       const maxFinal = (cursoSnap.exists() && cursoSnap.data().maxPreguntasFinal) || 20;
       const pregs = pregSnap.docs.map(d => ({ id: d.id, ...d.data() }));
       const delNivel = (nivel, id) => pregs.filter(p => p.nivel === nivel && p.nivelId === id);
-      const bancoFinal = pregs.filter(p => p.nivel === 'curso' || p.nivelId === cursoId);
+      const bancoFinal = pregs.filter(p => p.nivel === 'curso' || p.nivelId === cursoId || p.nivel === 'modulo');
       const idsAct = new Set();
       flat.forEach(it => { if (!String(it.subtemaId).startsWith('intro_')) idsAct.add('subtema_' + it.subtemaId); if (!String(it.temaId).startsWith('intro_')) idsAct.add('tema_' + it.temaId); });
       const acts = {};
@@ -3243,8 +3243,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
       });
       const ult = flat[flat.length - 1];
       const modFinal = ult ? ult.moduloNombre : '';
-      if (bancoFinal.length) pantallas.push({ tipo: 'preguntas', titulo: 'Examen final del curso (lleva nota)', nota: `Banco de ${bancoFinal.length} pregunta(s). Cada estudiante recibe ${Math.min(maxFinal, bancoFinal.length)} al azar.`, preguntas: bancoFinal, modulo: modFinal, ruta: 'Examen final del curso' });
-      else if (mods.some(m => delNivel('modulo', m.id).length)) pantallas.push({ tipo: 'aviso', texto: `El examen final no tiene banco propio: tomará hasta ${maxFinal} preguntas al azar de los exámenes de los módulos.`, modulo: modFinal, ruta: 'Examen final del curso' });
+      if (bancoFinal.length) pantallas.push({ tipo: 'preguntas', titulo: 'Examen final del curso (lleva nota)', nota: `Banco automático de ${bancoFinal.length} pregunta(s) (las de los módulos + las extra del final). Cada estudiante recibe ${Math.min(maxFinal, bancoFinal.length)} al azar.`, preguntas: bancoFinal, modulo: modFinal, ruta: 'Examen final del curso' });
       pantallas.push({ tipo: 'fin', modulo: modFinal, ruta: 'Fin del curso' });
     } catch (err) {
       ov.innerHTML = '<div class="vp-carga">No se pudo preparar la vista previa. Revisa tu conexión.<br><br><button type="button" id="vpCerrarErr" style="padding:9px 16px; border-radius:999px; border:1px solid var(--line); background:#fff; font-weight:700;">Cerrar</button></div>';
@@ -4252,28 +4251,19 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
         const cursoSnap = await getDoc(doc(db, 'cursos', cursoId));
         const maxPreguntas = (cursoSnap.exists() ? cursoSnap.data().maxPreguntasFinal : null) || 20;
 
-        // Si el curso tiene su propio banco de preguntas del examen final, se usa solo ese
-        const bancoFinal = await getDocs(query(collection(db, 'preguntas'), where('nivelId', '==', cursoId)));
-        if (!bancoFinal.empty) {
-          const propias = bancoFinal.docs.map(d => ({ id: d.id, ...d.data() }));
-          ejecutarExamenConPreguntas(barajar(propias).slice(0, maxPreguntas), { nivel: 'curso', nivelId: cursoId, cursoId, titulo, calificado: true, resolve });
-          return;
-        }
-
+        // El banco del examen final se arma solo: todas las preguntas de los exámenes de los módulos
+        // más las preguntas extra que se hayan cargado para el final. Después se eligen al azar las que indique el Administrador.
         const modulosSnap = await getDocs(query(collection(db, 'modulos'), where('cursoId', '==', cursoId)));
         const moduloIds = modulosSnap.docs.map(d => d.id);
-        if (moduloIds.length === 0) { resolve(); return; }
-
-        // "in" en Firestore acepta como máximo 10 valores por consulta, así que se parte
-        // la lista de módulos en bloques de 10 si el curso tiene más que eso.
-        let todasLasPreguntas = [];
+        const banco = new Map();
         for (let i = 0; i < moduloIds.length; i += 10) {
-          const bloque = moduloIds.slice(i, i + 10);
-          const snap = await getDocs(query(collection(db, 'preguntas'), where('nivelId', 'in', bloque)));
-          todasLasPreguntas = todasLasPreguntas.concat(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+          const snap = await getDocs(query(collection(db, 'preguntas'), where('nivelId', 'in', moduloIds.slice(i, i + 10))));
+          snap.docs.forEach(d => banco.set(d.id, { id: d.id, ...d.data() }));
         }
-        if (todasLasPreguntas.length === 0) { resolve(); return; }
-        preguntas = barajar(todasLasPreguntas).slice(0, maxPreguntas);
+        const extras = await getDocs(query(collection(db, 'preguntas'), where('nivelId', '==', cursoId)));
+        extras.docs.forEach(d => banco.set(d.id, { id: d.id, ...d.data() }));
+        if (banco.size === 0) { resolve(); return; }
+        preguntas = barajar(Array.from(banco.values())).slice(0, maxPreguntas);
       } catch (err) {
         resolve();
         return;
@@ -4876,9 +4866,29 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
       liFinal.appendChild(tFinal);
       const notaFinal = document.createElement('div');
       notaFinal.style.cssText = 'font-size:11.5px; color:#92400e; line-height:1.5;';
-      notaFinal.textContent = 'Si cargas preguntas aquí, el examen final usa solo este banco. Si lo dejas vacío, toma preguntas al azar de los exámenes de los módulos. Cuántas ve cada estudiante se define en la fórmula del curso.';
+      notaFinal.textContent = 'El examen final se arma solo: usa todas las preguntas de los exámenes de los módulos y elige al azar la cantidad que indiques aquí. Solo agrega preguntas extra si quieres que haya algunas exclusivas del final.';
       liFinal.appendChild(notaFinal);
-      liFinal.appendChild(crearFilaEvaluacion({ nivel: 'curso', nivelId: cursoId, cursoId, etiqueta: '🏁 Banco de preguntas del examen final (lleva nota)' }));
+      const infoFinal = document.createElement('div');
+      infoFinal.style.cssText = 'font-size:12.5px; color:var(--ink); line-height:1.6; background:#fff; border:1px solid #fde68a; border-radius:8px; padding:8px 10px;';
+      infoFinal.textContent = 'Calculando el banco…';
+      liFinal.appendChild(infoFinal);
+      (async () => {
+        try {
+          const [ps, cs] = await Promise.all([getDocs(query(collection(db, 'preguntas'), where('cursoId', '==', cursoId))), getDoc(doc(db, 'cursos', cursoId))]);
+          const todas = ps.docs.map(d => d.data());
+          const deModulos = todas.filter(p => p.nivel === 'modulo').length;
+          const extras = todas.filter(p => p.nivel === 'curso').length;
+          const maxActual = (cs.exists() && cs.data().maxPreguntasFinal) || 20;
+          infoFinal.innerHTML = `📚 <strong>Banco automático del examen final: ${deModulos + extras} pregunta(s)</strong> (${deModulos} de los exámenes de los módulos${extras ? ` + ${extras} extra propias del final` : ''}).<br>` +
+            `🎲 Preguntas que recibe cada estudiante (al azar): <input type="number" class="final-cant" min="1" max="200" value="${maxActual}" style="width:70px; padding:4px 6px; border:1px solid var(--line); border-radius:6px;"> <button type="button" class="final-cant-btn" style="padding:5px 12px; border:none; border-radius:999px; background:var(--teal); color:#fff; font-weight:700; font-size:12px; cursor:pointer;">Guardar</button> <span class="final-cant-ok" style="color:var(--teal); display:none;">Guardado ✓</span>` +
+            (deModulos + extras === 0 ? '<br>⚠️ Todavía no hay preguntas: carga primero los exámenes de los módulos.' : (maxActual > deModulos + extras ? `<br>ℹ️ Pediste ${maxActual} pero el banco tiene ${deModulos + extras}: cada estudiante recibirá ${deModulos + extras}.` : ''));
+          infoFinal.querySelector('.final-cant-btn').addEventListener('click', async () => {
+            const n = Math.max(1, parseInt(infoFinal.querySelector('.final-cant').value, 10) || 20);
+            try { await updateDoc(doc(db, 'cursos', cursoId), { maxPreguntasFinal: n }); const ok = infoFinal.querySelector('.final-cant-ok'); ok.style.display = 'inline'; setTimeout(() => ok.style.display = 'none', 2500); } catch (e) { alert('No se pudo guardar la cantidad. Revisa tu conexión.'); }
+          });
+        } catch (e) { infoFinal.textContent = 'No se pudo calcular el banco.'; }
+      })();
+      liFinal.appendChild(crearFilaEvaluacion({ nivel: 'curso', nivelId: cursoId, cursoId, etiqueta: '➕ Preguntas extra solo para el examen final (opcional)' }));
       ul.appendChild(liFinal);
       for (let i = 0; i < modulos.length; i++) {
         const modulo = modulos[i];
@@ -5207,7 +5217,8 @@ RESPUESTA: C
     const avisos = [];
     let mod = null, tema = null, sub = null;
     let destino = null; // dónde se está acumulando texto: {tipo, ref}
-    let ctxPregunta = null; // qué tipo de preguntas se están escribiendo (para "PREGUNTA:" sin más)
+    const preguntaPorDefecto = (opciones && opciones.preguntaPorDefecto) || null;
+    let ctxPregunta = preguntaPorDefecto; // qué tipo de preguntas se están escribiendo (para "PREGUNTA:" sin más)
     let buffer = [];
     let mediosAntesDelModulo = 0;
     let pendientes = 0;
@@ -5318,12 +5329,12 @@ RESPUESTA: C
       } else if (tipo === 'modulo') {
         if (!valor) avisos.push(`Línea ${i + 1}: el MÓDULO no tiene nombre.`);
         mod = { nombre: valor || 'Módulo sin nombre', bloques: [], preguntas: [], temas: [] };
-        modulos.push(mod); tema = null; sub = null; ctxPregunta = null;
+        modulos.push(mod); tema = null; sub = null; ctxPregunta = preguntaPorDefecto;
         destino = { tipo: 'bloques', ref: mod };
       } else if (tipo === 'tema') {
         if (!mod) { avisos.push(`Línea ${i + 1}: hay un TEMA antes de cualquier MÓDULO; se ignoró.`); destino = null; return; }
         tema = { nombre: valor || 'Tema sin nombre', bloques: [], preguntas: [], actividad: { enunciado: '' }, subtemas: [] };
-        mod.temas.push(tema); sub = null; ctxPregunta = null;
+        mod.temas.push(tema); sub = null; ctxPregunta = preguntaPorDefecto;
         destino = { tipo: 'bloques', ref: tema };
       } else if (tipo === 'subtema') {
         if (!tema) { avisos.push(`Línea ${i + 1}: hay un SUBTEMA antes de cualquier TEMA; se ignoró.`); destino = null; return; }
@@ -6001,12 +6012,77 @@ TEMA 1: Primer tema del segundo módulo
 SUBTEMA 1: Primer subtema
 Contenido del subtema.
 
-PREGUNTA FINAL: Pregunta del examen final del curso (pon estas al final de todo el documento; lleva nota).
+PREGUNTA FINAL: (OPCIONAL) Pregunta extra exclusiva del examen final. El examen final ya usa todas las preguntas de los módulos; solo agrega estas si quieres preguntas propias del final (van al final del documento).
 A) Primera opción
 B) Segunda opción
 C) Tercera opción
 D) Cuarta opción
 RESPUESTA: A
+`;
+
+  const IMPORT_PLANTILLA_EVAL_MODULO = `PLANTILLA: EXÁMENES DE MÓDULO (llevan nota)
+Sirve para subir o cambiar las preguntas del examen de cada módulo.
+Escribe el nombre del módulo igual que en tu curso (o respeta el mismo orden: Módulo 1, Módulo 2...).
+Todo lo que escribas antes del primer módulo o de la primera pregunta se ignora (como estas notas). Estas preguntas también pasan solas al banco del examen final.
+
+MÓDULO 1: Nombre del primer módulo
+
+PREGUNTA: Enunciado de una pregunta de opción múltiple
+A) Primera opción
+B) Segunda opción
+C) Tercera opción
+D) Cuarta opción
+RESPUESTA: B
+
+PREGUNTA: Enunciado de una pregunta de verdadero o falso
+RESPUESTA: Verdadero
+
+MÓDULO 2: Nombre del segundo módulo
+
+PREGUNTA: Otra pregunta del segundo módulo
+A) Opción
+B) Opción
+C) Opción
+D) Opción
+RESPUESTA: A
+`;
+
+  const IMPORT_PLANTILLA_EVAL_FINAL = `PLANTILLA: PREGUNTAS EXTRA DEL EXAMEN FINAL (llevan nota)
+El examen final ya toma solo todas las preguntas de los exámenes de los módulos.
+Usa esta plantilla únicamente si quieres AGREGAR preguntas propias del examen final.
+No hace falta escribir módulos: todas las preguntas de este archivo van al banco del examen final.
+Todo lo que escribas antes del primer módulo o de la primera pregunta se ignora (como estas notas).
+
+PREGUNTA: Enunciado de una pregunta de opción múltiple
+A) Primera opción
+B) Segunda opción
+C) Tercera opción
+D) Cuarta opción
+RESPUESTA: C
+
+PREGUNTA: Enunciado de una pregunta de verdadero o falso
+RESPUESTA: Falso
+`;
+
+  const IMPORT_PLANTILLA_EVAL_TEMA = `PLANTILLA: RETROALIMENTACIÓN DE TEMAS (repaso, no lleva nota)
+Escribe el módulo y el tema igual que en tu curso (o respeta el mismo orden).
+Todo lo que escribas antes del primer módulo o de la primera pregunta se ignora (como estas notas).
+
+MÓDULO 1: Nombre del primer módulo
+
+TEMA 1: Nombre del primer tema
+
+PREGUNTA: Enunciado de una pregunta de opción múltiple
+A) Primera opción
+B) Segunda opción
+C) Tercera opción
+D) Cuarta opción
+RESPUESTA: D
+
+TEMA 2: Nombre del segundo tema
+
+PREGUNTA: Pregunta de verdadero o falso
+RESPUESTA: Verdadero
 `;
 
   const IMPORT_INSTRUCCIONES_IA = `INSTRUCCIONES PARA LA IA: ORGANIZAR UN CURSO PARA EL AULA VIRTUAL IMASEVI
@@ -6025,7 +6101,7 @@ REGLAS DE FORMATO (obligatorias)
 9. PREGUNTA MÓDULO: son las preguntas del examen del módulo (con nota). Escribe de 10 a 20 por módulo, al final del módulo, después del último tema.
 10. Preguntas de opción múltiple: una línea "PREGUNTA TEMA: enunciado" (o "PREGUNTA MÓDULO: enunciado"), luego exactamente 4 opciones, cada una en su línea ("A) ...", "B) ...", "C) ...", "D) ..."), y al final "RESPUESTA: B" (la letra correcta). Reparte las respuestas correctas entre A, B, C y D. Para verdadero o falso: la línea de la pregunta y luego "RESPUESTA: Verdadero" o "RESPUESTA: Falso", sin opciones.
 11. Las preguntas deben basarse únicamente en el material que te di.
-11b. PREGUNTA FINAL: son las preguntas del examen final del curso (con nota). Escríbelas todas al final del documento, después del último módulo, con el mismo formato (enunciado, opciones y RESPUESTA). Escribe entre 20 y 40, repartidas entre todos los módulos.
+11b. EXAMEN FINAL: no escribas preguntas finales. El examen final se arma solo con todas las preguntas de los exámenes de los módulos (PREGUNTA MÓDULO). Por eso escribe al menos 10 preguntas por módulo. Solo usa "PREGUNTA FINAL:" (al final del documento) si te pido preguntas extra exclusivas del examen final.
 12. IMÁGENES: tú no puedes ver las imágenes del material. Donde el material tenga una imagen, escribe en una línea aparte: "IMAGEN: PENDIENTE - descripción breve". Si yo te doy el enlace de una imagen, escribe "IMAGEN: enlace".
 13. VIDEOS: donde deba ir un video escribe en una línea aparte: "VIDEO: enlace" (solo de YouTube o de Google Drive). Si no te di enlace, escribe "VIDEO: PENDIENTE - descripción breve".
 14. Haz preguntas solo si el material es tan escaso que no alcanza para armar ni un módulo; en cualquier otro caso, entrega el curso directamente.
@@ -6299,11 +6375,11 @@ Al final de este mensaje está el contenido de un curso. Redacta las preguntas d
 CANTIDADES
 - ${cfg.tema} preguntas de RETROALIMENTACIÓN por cada TEMA (son de práctica, sin nota).
 - ${cfg.modulo} preguntas de EXAMEN por cada MÓDULO (llevan nota).
-- ${cfg.final} preguntas para el EXAMEN FINAL del curso, repartidas de forma equilibrada entre todos los módulos.
+- ${cfg.final} preguntas EXTRA solo para el EXAMEN FINAL (si es 0, no escribas ninguna). El examen final ya toma automáticamente todas las preguntas de los módulos.
 
 FORMATO (obligatorio, una plataforma lo leerá automáticamente)
 1. Estructura: escribe "MÓDULO 1: nombre" y, debajo, sus preguntas; luego "TEMA 1: nombre" y sus preguntas. Usa EXACTAMENTE los mismos nombres y el mismo orden que el contenido de abajo. No repitas el contenido del curso.
-2. Pregunta de un tema: "PREGUNTA TEMA: enunciado". Pregunta de un módulo: "PREGUNTA MÓDULO: enunciado" (va debajo de la línea MÓDULO, antes del primer TEMA, o al final de ese módulo). Pregunta del examen final: "PREGUNTA FINAL: enunciado" (al final de todo el documento).
+2. Pregunta de un tema: "PREGUNTA TEMA: enunciado". Pregunta de un módulo: "PREGUNTA MÓDULO: enunciado" (va debajo de la línea MÓDULO, antes del primer TEMA, o al final de ese módulo). Pregunta extra del examen final (solo si se pidieron): "PREGUNTA FINAL: enunciado" (al final de todo el documento).
 3. Opción múltiple: después del enunciado, exactamente 4 opciones, cada una en su línea ("A) ...", "B) ...", "C) ...", "D) ..."), y la línea "RESPUESTA: B" (letra correcta). Reparte las respuestas correctas entre A, B, C y D. Los distractores deben ser plausibles.
 4. Verdadero o falso: el enunciado y luego "RESPUESTA: Verdadero" o "RESPUESTA: Falso", sin opciones.
 5. Deja una línea en blanco entre pregunta y pregunta. No uses asteriscos, almohadillas ni emojis.
@@ -6371,7 +6447,7 @@ CONTENIDO DEL CURSO (aquí empieza):
         <div style="display:flex; flex-wrap:wrap; gap:12px; font-size:12px; color:var(--ink-soft); margin-bottom:8px;">
           <label>Por cada tema <input type="number" class="gen-tema" min="0" max="20" value="4" style="width:60px; padding:5px 8px; border:1px solid var(--line); border-radius:8px;"></label>
           <label>Por cada módulo <input type="number" class="gen-modulo" min="0" max="50" value="10" style="width:60px; padding:5px 8px; border:1px solid var(--line); border-radius:8px;"></label>
-          <label>Examen final <input type="number" class="gen-final" min="0" max="200" value="30" style="width:60px; padding:5px 8px; border:1px solid var(--line); border-radius:8px;"></label>
+          <label>Extras solo para el final (opcional) <input type="number" class="gen-final" min="0" max="200" value="0" style="width:60px; padding:5px 8px; border:1px solid var(--line); border-radius:8px;"></label>
         </div>
         <button type="button" class="imp-gen-btn" style="${estiloBtn}">📋 Copiar pedido para la IA (con el contenido de mi curso)</button>
         <div class="imp-gen-estado" style="display:none; font-size:12px; margin-top:6px;"></div>
@@ -6383,6 +6459,17 @@ CONTENIDO DEL CURSO (aquí empieza):
         <button type="button" data-modo="eval" class="imp-modo-btn" style="${estiloBtn}">📝 Solo evaluaciones (retroalimentación, exámenes de módulo y final)</button>
       </div>
       <div class="imp-modo-nota" style="font-size:12px; color:var(--ink-soft); line-height:1.55; margin-bottom:8px;"></div>
+      <div class="imp-eval-tipos" style="display:none; margin-bottom:12px;">
+        <div style="font-size:12.5px; font-weight:700; color:var(--ink); margin-bottom:6px;">¿Qué preguntas vas a subir?</div>
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <button type="button" data-tipo="modulo" class="imp-tipo-btn" style="${estiloBtn} text-align:left;">📝 Exámenes de módulo <span style="font-weight:400;">(llevan nota; también alimentan el examen final)</span></button>
+          <button type="button" data-tipo="final" class="imp-tipo-btn" style="${estiloBtn} text-align:left;">🏁 Preguntas extra del examen final <span style="font-weight:400;">(el final ya usa las de los módulos; esto es opcional)</span></button>
+          <button type="button" data-tipo="tema" class="imp-tipo-btn" style="${estiloBtn} text-align:left;">🔎 Retroalimentación de temas <span style="font-weight:400;">(repaso, sin nota)</span></button>
+          <button type="button" data-tipo="mixto" class="imp-tipo-btn" style="${estiloBtn} text-align:left;">🔀 Todo mezclado <span style="font-weight:400;">(avanzado: el documento indica cada tipo con PREGUNTA MÓDULO / TEMA / FINAL)</span></button>
+        </div>
+        <div class="imp-tipo-nota" style="font-size:12px; color:var(--ink-soft); line-height:1.55; margin:8px 0;"></div>
+        <button type="button" class="imp-tipo-plantilla" style="${estiloBtn}">⬇️ Descargar la plantilla de este tipo (.txt)</button>
+      </div>
       <div style="font-size:12.5px; font-weight:700; color:var(--ink); margin:4px 0 6px;">1) Sube tus archivos</div>
       <label class="imp-zona" style="display:flex; flex-direction:column; align-items:center; gap:4px; padding:18px 12px; border:2px dashed #6ee7b7; border-radius:20px; background:#f8fffc; cursor:pointer; text-align:center;">
         <span style="font-size:26px;">📥</span>
@@ -6418,7 +6505,7 @@ CONTENIDO DEL CURSO (aquí empieza):
               <option value="1000000">Todo el subtema en una pantalla</option>
             </select>
           </label>
-          <label class="imp-reemplazar-wrap" style="display:none; font-size:12px; color:var(--ink-soft); align-items:center; gap:6px;"><input type="checkbox" class="imp-reemplazar"> Reemplazar las preguntas que ya tengan esos exámenes</label>
+          <label class="imp-reemplazar-wrap" style="display:none; font-size:12px; color:var(--ink-soft); align-items:center; gap:6px;"><input type="checkbox" class="imp-reemplazar"> Reemplazar las preguntas que ya tengan esos exámenes (si no, se suman)</label>
           <button type="button" class="imp-cargar-btn" style="padding:10px 22px; border:none; border-radius:999px; background:var(--ink); color:#fff; font-size:13px; font-weight:800; cursor:pointer;">✅ Cargar al curso</button>
         </div>
       </div>
@@ -6444,7 +6531,17 @@ CONTENIDO DEL CURSO (aquí empieza):
     const copiado = panel.querySelector('.imp-copiado');
     let analisis = null;
     let modo = 'curso';
+    let tipoEval = 'modulo';
     let mapaEval = null;
+    const TIPOS_EVAL = {
+      modulo: { por: 'pregunta_modulo', plantilla: () => IMPORT_PLANTILLA_EVAL_MODULO, archivo: 'plantilla-examenes-de-modulo.txt', nota: 'Escribe <code>MÓDULO 1: nombre</code> (igual que en tu curso, o en el mismo orden) y debajo sus preguntas con <code>PREGUNTA:</code>. Todo lo que subas aquí queda como <strong>examen de ese módulo (con nota)</strong> y pasa solo al banco del examen final.' },
+      final: { por: 'pregunta_final', plantilla: () => IMPORT_PLANTILLA_EVAL_FINAL, archivo: 'plantilla-examen-final.txt', nota: 'No hace falta escribir módulos: todas las <code>PREGUNTA:</code> del archivo se suman al <strong>banco del examen final</strong>, junto con las de los módulos. Cuántas recibe cada estudiante lo defines en la pestaña Evaluaciones.' },
+      tema: { por: 'pregunta_tema', plantilla: () => IMPORT_PLANTILLA_EVAL_TEMA, archivo: 'plantilla-retroalimentacion-temas.txt', nota: 'Escribe <code>MÓDULO 1: nombre</code>, luego <code>TEMA 1: nombre</code> y debajo sus <code>PREGUNTA:</code>. Quedan como <strong>retroalimentación de ese tema (repaso, sin nota)</strong>.' },
+      mixto: { por: null, plantilla: () => IMPORT_PLANTILLA, archivo: 'plantilla-curso-imasevi.txt', nota: 'Usa <code>PREGUNTA TEMA:</code>, <code>PREGUNTA MÓDULO:</code> y <code>PREGUNTA FINAL:</code> para indicar a dónde va cada pregunta.' }
+    };
+    const tipoBtns = panel.querySelectorAll('.imp-tipo-btn');
+    const tiposWrap = panel.querySelector('.imp-eval-tipos');
+    const tipoNota = panel.querySelector('.imp-tipo-nota');
     const modoBtns = panel.querySelectorAll('.imp-modo-btn');
     const modoNota = panel.querySelector('.imp-modo-nota');
     const reemplazarWrap = panel.querySelector('.imp-reemplazar-wrap');
@@ -6457,9 +6554,14 @@ CONTENIDO DEL CURSO (aquí empieza):
       });
       modoNota.innerHTML = modo === 'curso'
         ? 'Sube el curso completo: contenido, reflexiones, actividades y preguntas.'
-        : 'Sube un documento <strong>solo con evaluaciones</strong> sobre un curso que <strong>ya está cargado</strong>. Escribe en el documento <code>MÓDULO 1: nombre</code> y <code>TEMA 1: nombre</code> (igual que en el curso, o en el mismo orden) y debajo sus preguntas: <code>PREGUNTA TEMA:</code> = retroalimentación (sin nota), <code>PREGUNTA MÓDULO:</code> = examen del módulo (con nota), <code>PREGUNTA FINAL:</code> = examen final del curso.';
+        : 'Sube un documento <strong>solo con preguntas</strong> para un curso que <strong>ya está cargado</strong>. Elige abajo qué tipo de preguntas son.';
       reemplazarWrap.style.display = modo === 'eval' ? 'flex' : 'none';
+      tiposWrap.style.display = modo === 'eval' ? 'block' : 'none';
+      tipoBtns.forEach(b => { const on = b.dataset.tipo === tipoEval; b.style.background = on ? 'var(--teal)' : '#fff'; b.style.color = on ? '#fff' : 'var(--ink)'; });
+      tipoNota.innerHTML = TIPOS_EVAL[tipoEval].nota;
     }
+    tipoBtns.forEach(b => b.addEventListener('click', () => { tipoEval = b.dataset.tipo; pintarModo(); ocultarResultado(); if (texto.value.trim()) revisar(); }));
+    panel.querySelector('.imp-tipo-plantilla').addEventListener('click', () => descargarTextoComoArchivo(TIPOS_EVAL[tipoEval].archivo, TIPOS_EVAL[tipoEval].plantilla()));
     modoBtns.forEach(b => b.addEventListener('click', () => { modo = b.dataset.modo; pintarModo(); ocultarResultado(); if (texto.value.trim()) revisar(); }));
     let notasLectura = [];
     let avisosLectura = [];
@@ -6486,13 +6588,30 @@ CONTENIDO DEL CURSO (aquí empieza):
 
     async function revisar(){
       if (!texto.value.trim()) { mostrarEstado('Primero sube un archivo o pega el texto del curso.', 'error'); return; }
-      analisis = analizarDocumentoCurso(texto.value, { maxChars: Number(dividir.value) });
+      analisis = analizarDocumentoCurso(texto.value, { maxChars: Number(dividir.value), preguntaPorDefecto: modo === 'eval' ? TIPOS_EVAL[tipoEval].por : null });
+      if (modo === 'eval' && tipoEval !== 'mixto') {
+        // Solo se cargan las preguntas del tipo elegido; si el documento trae otras, se avisa
+        const r0 = analisis.resumen;
+        const otras = (tipoEval !== 'modulo' ? r0.preguntasModulo : 0) + (tipoEval !== 'tema' ? r0.preguntasTema : 0) + (tipoEval !== 'final' ? r0.preguntasFinal : 0);
+        if (otras) analisis.avisos.push(`El documento trae ${otras} pregunta(s) de otro tipo (marcadas con PREGUNTA ${tipoEval === 'modulo' ? 'TEMA o FINAL' : tipoEval === 'final' ? 'MÓDULO o TEMA' : 'MÓDULO o FINAL'}). No se cargarán: en este modo solo se cargan las de "${tipoEval === 'modulo' ? 'exámenes de módulo' : tipoEval === 'final' ? 'examen final' : 'retroalimentación de temas'}". Si quieres cargarlas, cambia a "Todo mezclado".`);
+        analisis.modulos.forEach(mo => { if (tipoEval !== 'modulo') mo.preguntas = []; mo.temas.forEach(te => { if (tipoEval !== 'tema') te.preguntas = []; }); });
+        if (tipoEval !== 'final') analisis.preguntasFinal = [];
+        r0.preguntasModulo = analisis.modulos.reduce((s, mo) => s + mo.preguntas.length, 0);
+        r0.preguntasTema = analisis.modulos.reduce((s, mo) => s + mo.temas.reduce((x, te) => x + te.preguntas.length, 0), 0);
+        r0.preguntasFinal = analisis.preguntasFinal.length;
+        r0.preguntas = r0.preguntasModulo + r0.preguntasTema + r0.preguntasFinal;
+      }
       mapaEval = null;
       const r = analisis.resumen;
       resultado.style.display = 'block';
       const avisos = [...avisosLectura, ...analisis.avisos];
       const notasHtml = notasLectura.length ? `<div style="margin-top:6px; color:var(--ink-soft);">${notasLectura.map(n => 'ℹ️ ' + escaparHtmlImp(n)).join('<br>')}</div>` : '';
       const avisosHtml = () => avisos.length ? `<div style="margin-top:6px; color:#b45309;">⚠️ Revisa:<br>${avisos.slice(0, 25).map(a => '• ' + escaparHtmlImp(a)).join('<br>')}${avisos.length > 25 ? `<br>… y ${avisos.length - 25} aviso(s) más.` : ''}</div>` : '';
+      if (modo === 'eval' && r.preguntas === 0) {
+        resumenEl.innerHTML = '⚠️ No se encontraron preguntas de este tipo. Revisa que cada pregunta empiece con <code>PREGUNTA:</code>, tenga sus opciones <code>A) B) C) D)</code> y la línea <code>RESPUESTA:</code>. Puedes bajar la plantilla del tipo elegido.' + avisosHtml();
+        cargarBtn.style.display = 'none';
+        return;
+      }
       if (r.modulos === 0 && !(modo === 'eval' && r.preguntasFinal)) {
         resumenEl.innerHTML = '⚠️ No se encontró ningún <strong>MÓDULO</strong>. Revisa que los títulos usen los estilos de título de Word, o que empiecen con la palabra clave y dos puntos, por ejemplo <code>MÓDULO 1: Nombre</code>. Si tu material es un texto corrido sin títulos, pídele a una IA que lo organice con las instrucciones de arriba.' + avisosHtml();
         cargarBtn.style.display = 'none';
@@ -6605,7 +6724,7 @@ CONTENIDO DEL CURSO (aquí empieza):
     const genEstado = panel.querySelector('.imp-gen-estado');
     genBtn.addEventListener('click', async () => {
       const num = (c, d) => { const v = parseInt(panel.querySelector(c).value, 10); return isNaN(v) ? d : Math.max(0, v); };
-      const cfg = { tema: num('.gen-tema', 4), modulo: num('.gen-modulo', 10), final: num('.gen-final', 30) };
+      const cfg = { tema: num('.gen-tema', 4), modulo: num('.gen-modulo', 10), final: num('.gen-final', 0) };
       genBtn.disabled = true; genEstado.style.display = 'block'; genEstado.style.color = 'var(--ink-soft)'; genEstado.textContent = 'Leyendo tu curso…';
       try {
         const r = await armarPedidoDePreguntas(cursoId, cfg, (a, t) => { genEstado.textContent = `Leyendo tu curso… ${a} de ${t}`; });
