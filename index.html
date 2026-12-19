@@ -1283,8 +1283,8 @@ div[style*="max-width:640px"][style*="box-shadow"], .ruta-hoja{
 
   // --- Detectar si se entró por un enlace de invitación a un curso ---
   const parametrosURL = new URLSearchParams(window.location.search);
-  const cursoInvitacionId = parametrosURL.get('curso');
-  const cursoInvitacionNombre = parametrosURL.get('nombre');
+  const cursoInvitacionId = parametrosURL.get('c') || parametrosURL.get('curso');
+  let cursoInvitacionNombre = parametrosURL.get('nombre');
   if (cursoInvitacionId) {
     currentRole = 'estudiante';
     mode = 'register';
@@ -1682,6 +1682,16 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
         : 'Te estás inscribiendo a un curso.';
       loginBienvenida.style.display = 'block';
     }
+  }
+
+  // El enlace corto no lleva el nombre: se busca aparte (si no se puede, el aviso queda general)
+  if (cursoInvitacionId && !cursoInvitacionNombre) {
+    getDoc(doc(db, 'cursos', cursoInvitacionId)).then(s => {
+      if (s.exists() && s.data().nombre) {
+        cursoInvitacionNombre = s.data().nombre;
+        if (cursoInviteBanner && cursoInviteBanner.style.display === 'block') cursoInviteBanner.textContent = 'Te estás inscribiendo en: ' + cursoInvitacionNombre;
+      }
+    }).catch(() => {});
   }
 
   // Bienvenida a la plataforma en la pantalla de inscripción (enlace de un curso)
@@ -2182,7 +2192,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
       btn.addEventListener('click', async () => {
         const cursoId = btn.dataset.cursoId;
         const cursoNombre = btn.dataset.cursoNombre;
-        const enlace = `${window.location.origin}${window.location.pathname}?curso=${encodeURIComponent(cursoId)}&nombre=${encodeURIComponent(cursoNombre)}`;
+        const enlace = `${window.location.origin}${window.location.pathname}?c=${encodeURIComponent(cursoId)}`;
         const status = document.querySelector(`.link-status[data-linkstatus-for="${cursoId}"]`);
 
         try {
