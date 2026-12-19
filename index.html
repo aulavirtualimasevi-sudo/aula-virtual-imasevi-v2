@@ -8196,8 +8196,8 @@ CONTENIDO DEL CURSO (aquí empieza):
       .dash-dist-fila{ display:grid; grid-template-columns:110px 1fr 40px; gap:8px; align-items:center; font-size:12px; }
       .dash-dist-fila div.b{ height:14px; background:#e6ebf1; border-radius:7px; overflow:hidden; }
       .dash-dist-fila div.b i{ display:block; height:100%; background:#43a22e; }
-      .dash-lic{ width:110px; padding:5px 7px; border:1px solid var(--line); border-radius:6px; font-size:12px; font-family:inherit; }
-      .dash-ok{ color:#2e8b1f; font-size:11px; font-weight:700; margin-left:4px; }
+      .dash-lic{ width:150px; padding:5px 7px; border:1px solid var(--line); border-radius:6px; font-size:12px; font-family:inherit; }
+      .dash-ok{ color:#2e8b1f; font-size:11px; font-weight:700; display:block; margin-top:3px; }
       .dash-xl{ display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; }
       .dash-xl label{ font-size:11.5px; font-weight:600; color:var(--ink-soft); display:flex; flex-direction:column; gap:3px; }
       .dash-xl input,.dash-xl select{ padding:7px 9px; border:1px solid var(--line); border-radius:8px; font-size:13px; font-family:inherit; }
@@ -8277,11 +8277,11 @@ CONTENIDO DEL CURSO (aquí empieza):
         '<div class="dash-caja"><h4>📈 Cómo va el avance (' + E(nombreAlcance()) + ')</h4><div class="dash-dist">' + dist + '</div></div>' +
         (D.cursos.length > 1 && D.alcance === 'todos' ? '<div class="dash-caja"><h4>📚 Resumen por curso</h4><div class="dash-tabla-wrap">' + tablaCursos() + '</div></div>' : '') +
         '<div class="dash-caja"><h4>👥 Estudiantes (' + lista.length + (lista.length !== base.length ? ' de ' + base.length : '') + ')</h4>' +
-          (esAdmin ? '<p class="dash-ayuda" style="margin:0 0 8px;">En la columna "Licencia" puedes anotar a qué tipo de licencia aspira cada estudiante. Es opcional y se guarda solo al salir de la casilla.</p><datalist id="dashLicencias">' + licUsadas.map(l => '<option value="' + E(l) + '">').join('') + '</datalist>' : '') +
+          (esAdmin ? '<p class="dash-ayuda" style="margin:0 0 8px;">En la columna "Licencia" puedes anotar a qué tipo de licencia aspira cada estudiante. Es opcional: escríbelo a mano y pulsa Enter o haz clic fuera de la casilla para guardarlo.</p>' : '') +
           '<div class="dash-tabla-wrap"><table class="dash-tabla"><tr><th>Estudiante</th>' + (mostrarCurso ? '<th>Curso</th>' : '') + '<th>Licencia (opcional)</th><th>Avance</th><th>Horas</th><th>Examen final</th><th>Estado</th><th>Último ingreso</th></tr>' +
           (lista.length ? lista.map(f => '<tr><td><strong>' + E(f.nombre) + '</strong><div style="font-size:11px; color:#8493ab;">' + E(f.tipoDoc) + ': ' + E(f.doc || '-') + '</div></td>' +
             (mostrarCurso ? '<td>' + E(f.cursoNombre) + '</td>' : '') +
-            '<td>' + (esAdmin ? '<input class="dash-lic" list="dashLicencias" data-uid="' + f.uid + '" value="' + E(f.licencia) + '" placeholder="Ej.: C"><span class="dash-ok" data-ok="' + f.uid + '"></span>' : E(f.licencia || '-')) + '</td>' +
+            '<td>' + (esAdmin ? '<input class="dash-lic" data-uid="' + f.uid + '" value="' + E(f.licencia) + '" placeholder="Escribe aquí" autocomplete="off"><span class="dash-ok" data-ok="' + f.uid + '"></span>' : E(f.licencia || '-')) + '</td>' +
             '<td>' + barraPct(f.pct) + '</td><td>' + f.horas.toFixed(1) + ' h</td><td>' + (f.finalPresentado ? '<strong>' + f.finalNota + '</strong>/100' : '-') + '</td><td>' + chip(f.estado) + '</td><td>' + (f.ultimaTs ? segHaceCuanto(f.ultimaTs) : 'nunca') + '</td></tr>').join('')
             : '<tr><td colspan="8" style="color:#8493ab;">No hay estudiantes con ese filtro.</td></tr>') +
           '</table></div></div>' +
@@ -8314,7 +8314,7 @@ CONTENIDO DEL CURSO (aquí empieza):
             Object.values(DASH_CACHE).forEach(d => d.estudiantes.forEach(e => { if (e.uid === uid) e.tipoLicencia = valor; }));
             if (marca) { marca.style.color = '#2e8b1f'; marca.textContent = '✓ guardado'; setTimeout(() => { marca.textContent = ''; }, 2500); }
           } catch (err) {
-            if (marca) { marca.style.color = '#b3261e'; marca.textContent = 'No se pudo guardar (' + (err && err.code ? err.code : 'error') + ')'; }
+            if (marca) { marca.style.color = '#b3261e'; marca.textContent = '⚠ No se guardó' + (err && err.code === 'permission-denied' ? ': falta el permiso en Firebase' : ''); }
           }
         });
       });
