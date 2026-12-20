@@ -7337,6 +7337,7 @@ CONTENIDO DEL CURSO (aquí empieza):
                 '<button type="button" class="seg-btn' + (abierto ? ' prim' : '') + '" data-act="detalle" data-uid="' + est.uid + '">' + (abierto ? 'Ocultar detalle ▴' : 'Ver detalle ▾') + '</button>' +
                 '<button type="button" class="seg-btn" data-act="escribir" data-uid="' + est.uid + '">✉️ Escribir</button>' +
                 '<button type="button" class="seg-btn" data-act="reporte-uno" data-uid="' + est.uid + '">📄 Reporte</button>' +
+                '<button type="button" class="seg-btn prim" data-act="final-uno" data-uid="' + est.uid + '">🎓 Informe final</button>' +
               '</div>' +
               (abierto ? '<div class="seg-detalle">' + detalleHtml(est, m) + '</div>' : '') +
             '</div></div></div>';
@@ -8122,25 +8123,25 @@ CONTENIDO DEL CURSO (aquí empieza):
         if (o.total === 0) return vacio;
         const hechos = o.items.filter(i => i.r).map(i => E(i.nombre) + ': <b>' + fx(i.r.puntaje || 0) + '</b>');
         const faltan = o.items.filter(i => !i.r);
-        const txtFaltan = faltan.length === 0 ? '' : (faltan.length <= 4 ? faltan.map(i => E(i.nombre) + ': <b>no presentado (0)</b>').join(' · ') : '<b>' + faltan.length + ' sin presentar</b> (0 puntos cada uno)');
+        const txtFaltan = faltan.length === 0 ? '' : (faltan.length <= 4 ? faltan.map(i => E(i.nombre) + ': <b>sin presentar</b>').join(' · ') : '<b>' + faltan.length + ' sin presentar</b>');
         return hechos.concat(txtFaltan ? [txtFaltan] : []).join(' · ');
       };
       const filas = [];
       if (pp > 0) filas.push(['Permanencia en la plataforma', pp,
-        'Para aprobar se requiere permanecer <b>' + fx(n.horasMin) + ' h</b> en la plataforma. El estudiante acumuló <b>' + fx(n.horas) + ' h</b>, es decir, el <b>' + fx(n.permanenciaPct) + '%</b> de lo requerido (máximo 100%).',
+        'Requeridas <b>' + fx(n.horasMin) + ' h</b>; cumplidas <b>' + fx(n.horas) + ' h</b> (' + fx(n.permanenciaPct) + '% de lo requerido, máximo 100%).',
         n.permanenciaPct, n.puntos.perm]);
       if (pt > 0) filas.push(['Retroalimentación de los temas', pt,
-        'Resolvió <b>' + n.temas.hechos + ' de ' + n.temas.total + '</b> ejercicios de retroalimentación. Se promedian todos (los no presentados valen 0): ' + lista(n.temas, 'este curso no tiene ejercicios de retroalimentación en los temas.'),
+        'Resolvió <b>' + n.temas.hechos + ' de ' + n.temas.total + '</b> ejercicios (promedio; el no presentado vale 0). ' + lista(n.temas, 'Sin ejercicios en este curso.'),
         n.temasPct, n.puntos.temas]);
       if (pm > 0) filas.push(['Exámenes de módulo', pm,
-        'Presentó <b>' + n.modulos.hechos + ' de ' + n.modulos.total + '</b> exámenes de módulo. Se promedian todos (los no presentados valen 0): ' + lista(n.modulos, 'este curso no tiene exámenes de módulo.'),
+        'Presentó <b>' + n.modulos.hechos + ' de ' + n.modulos.total + '</b> exámenes (promedio; el no presentado vale 0). ' + lista(n.modulos, 'Sin exámenes de módulo en este curso.'),
         n.moduloPct, n.puntos.modulo]);
       if (pf > 0) {
         const det = n.rf && Array.isArray(n.rf.detalle) ? n.rf.detalle : [];
         const ok = det.filter(d => d && d.esCorrecta).length;
         filas.push(['Examen final del curso', pf,
-          n.rf ? 'Presentó el examen final' + (fin ? ' el <b>' + dFecha(fin) + '</b>' : '') + ' y obtuvo <b>' + fx(n.rf.puntaje || 0) + ' / 100</b>' + (det.length ? ' (' + ok + ' respuestas correctas de ' + det.length + ' preguntas)' : '') + '.'
-            : 'Todavía <b>no ha presentado</b> el examen final, por lo que esta parte vale 0 puntos por ahora.',
+          n.rf ? 'Presentado' + (fin ? ' el <b>' + dFecha(fin) + '</b>' : '') + ': <b>' + fx(n.rf.puntaje || 0) + ' / 100</b>' + (det.length ? ' (' + ok + ' correctas de ' + det.length + ')' : '') + '.'
+            : '<b>No presentado</b> todavía: vale 0 puntos por ahora.',
           n.finalPct, n.puntos.final]);
       }
       const maxFila = (peso) => peso * n.escala;
@@ -8153,9 +8154,9 @@ CONTENIDO DEL CURSO (aquí empieza):
       if (pp > 0 && n.permanenciaPct < 100) pendientes.push('completar las ' + fx(n.horasMin) + ' h de permanencia');
       const falta = Math.max(0, Math.round((70 - n.nota) * 10) / 10);
       let dictamen;
-      if (n.aprobado) dictamen = 'La suma de los puntos obtenidos es <b>' + fx(n.nota) + ' de 100</b>, que es igual o superior al mínimo de 70. Por lo tanto, <b>' + E(est.nombre || '') + ' APRUEBA el curso</b>.';
-      else if (n.rf) dictamen = 'La suma de los puntos obtenidos es <b>' + fx(n.nota) + ' de 100</b>, inferior al mínimo de 70 (faltaron ' + fx(falta) + ' puntos). Por lo tanto, <b>' + E(est.nombre || '') + ' NO APRUEBA el curso</b>.';
-      else dictamen = 'La suma de los puntos obtenidos hasta hoy es <b>' + fx(n.nota) + ' de 100</b>. El mínimo para aprobar es 70 (faltan ' + fx(falta) + ' puntos). La calificación es <b>PARCIAL</b>: el curso sigue <b>EN CURSO</b> porque todavía no se presenta el examen final.';
+      if (n.aprobado) dictamen = 'Suma: <b>' + fx(n.nota) + ' de 100</b> (mínimo 70). <b>' + E(est.nombre || '') + ' APRUEBA el curso</b>.';
+      else if (n.rf) dictamen = 'Suma: <b>' + fx(n.nota) + ' de 100</b> (mínimo 70; faltaron ' + fx(falta) + ' puntos). <b>' + E(est.nombre || '') + ' NO APRUEBA el curso</b>.';
+      else dictamen = 'Suma hasta hoy: <b>' + fx(n.nota) + ' de 100</b> (mínimo 70; faltan ' + fx(falta) + ' puntos). Calificación <b>PARCIAL</b>: el curso sigue <b>EN CURSO</b> hasta presentar el examen final.';
       const veredicto = n.aprobado ? 'APROBADO' : (n.rf ? 'NO APROBADO' : 'EN CURSO');
       const color = n.aprobado ? '#2e8b1f' : (n.rf ? '#b3261e' : '#c47a00');
       hojas.push('<section class="hoja"><div class="cont">' +
@@ -8166,25 +8167,25 @@ CONTENIDO DEL CURSO (aquí empieza):
         '<tr><td class="et">Profesor(a)</td><td>' + E(curso.profesorNombre || 'Sin asignar') + '</td><td class="et">Inicio / Finalización</td><td>' + (inicio ? dFecha(inicio) : '-') + ' / ' + (fin ? dFecha(fin) : 'en curso') + '</td></tr></table>' +
         '<div class="res" style="border-color:' + color + ';"><div><span>Calificación final</span><b style="color:' + color + ';">' + fx(n.nota) + ' / 100</b></div><div class="ver" style="background:' + color + ';">' + veredicto + '</div></div>' +
         '<h2>¿Cómo se obtuvo la calificación?</h2>' +
-        '<p class="exp">La calificación final es la <b>suma de los puntos</b> de cada parte. En cada parte, los puntos se calculan multiplicando lo que el estudiante logró (en %) por el valor de esa parte.' + (n.sumaPesos !== 100 ? ' Los porcentajes configurados para este curso suman ' + fx(n.sumaPesos) + '%; para que la nota quede sobre 100 se ajustaron proporcionalmente.' : '') + '</p>' +
+        '<p class="exp">Puntos de cada parte = lo logrado (%) × valor de la parte. La nota final es la suma; se aprueba con 70 o más.' + (n.sumaPesos !== 100 ? ' Los porcentajes del curso suman ' + fx(n.sumaPesos) + '%, por eso se ajustaron a base 100.' : '') + '</p>' +
         '<table class="cal"><tr><th>Parte evaluada</th><th>Justificación</th><th>Logrado</th><th>Puntos</th></tr>' + tabla +
-        '<tr class="tot"><td colspan="3">SUMA TOTAL DE PUNTOS (mínimo para aprobar: 70)</td><td class="num"><b>' + fx(n.nota) + '</b><br><span>de 100</span></td></tr></table>' +
+        '<tr class="tot"><td colspan="3">SUMA TOTAL DE PUNTOS (mínimo: 70)</td><td class="num"><b>' + fx(n.nota) + '</b><br><span>de 100</span></td></tr></table>' +
         (sinPeso.length ? '<p class="peq">No se evalúan en este curso (valen 0%): ' + sinPeso.join(', ') + '.</p>' : '') +
         '<h2>Conclusión</h2><p class="dic">' + dictamen + (pendientes.length && !n.aprobado ? ' Pendiente: ' + pendientes.join(', ') + '.' : '') + '</p>' +
         '</div><div class="firmas"><div><div class="linea"></div><b>' + E(est.nombre || '') + '</b><br>Firma del estudiante · ' + doc_ + ' ' + E(est.numeroDocumento || '') + '</div><div><div class="linea"></div><b>' + E(curso.profesorNombre || '') + '</b><br>Firma del profesor(a)</div></div>' +
         '<div class="pie">Emitido el ' + new Date().toLocaleDateString('es-PA', { day: 'numeric', month: 'long', year: 'numeric' }) + ' · Aula Virtual IMASEVI</div></section>');
     }
     const css = '@page{ size:letter; margin:1cm; } *{ box-sizing:border-box; } body{ margin:0; font-family:Arial,Helvetica,sans-serif; color:#14233a; }' +
-      '.hoja{ height:25.6cm; overflow:hidden; display:flex; flex-direction:column; justify-content:space-between; font-size:13.5px; page-break-after:always; break-after:page; } .hoja:last-child{ page-break-after:auto; break-after:auto; }' +
+      '.hoja{ width:18.8cm; height:24.6cm; overflow:hidden; display:flex; flex-direction:column; justify-content:space-between; font-size:13px; page-break-after:always; break-after:page; } .hoja:last-child{ page-break-after:auto; break-after:auto; }' +
       '.enc{ text-align:center; white-space:pre-line; font-size:1.1em; margin-bottom:.4em; } h1{ text-align:center; font-size:1.7em; color:#025526; margin:0; letter-spacing:.5px; } .sub{ text-align:center; color:#43617a; font-size:1.2em; margin:.15em 0 .6em; border-bottom:2px solid #025526; padding-bottom:.5em; font-weight:700; }' +
       'table{ width:100%; border-collapse:collapse; } .dat td{ border:1px solid #cfd8e3; padding:.35em .6em; } .dat .et{ background:#eef4ef; font-weight:700; width:19%; color:#025526; }' +
       '.res{ display:flex; justify-content:space-between; align-items:center; border:2px solid; border-radius:10px; padding:.5em .9em; margin:.7em 0; } .res span{ display:block; font-size:.95em; color:#5b6b82; } .res b{ font-size:2.4em; line-height:1.1; } .ver{ color:#fff; font-weight:800; font-size:1.5em; padding:.35em .9em; border-radius:8px; letter-spacing:.5px; }' +
       'h2{ font-size:1.25em; color:#025526; margin:.7em 0 .3em; } .exp{ text-align:justify; line-height:1.4; margin:0 0 .5em; }' +
       '.cal th{ background:#025526; color:#fff; padding:.4em .5em; text-align:left; font-size:.95em; } .cal td{ border:1px solid #cfd8e3; padding:.45em .55em; vertical-align:top; } .cal .comp{ width:21%; background:#f6faf6; } .comp span,.num span{ color:#6b7a90; font-size:.88em; } .cal .just{ text-align:justify; line-height:1.4; } .cal .num{ text-align:center; width:11%; white-space:nowrap; } .cal .num b{ font-size:1.25em; }' +
       '.cal .tot td{ background:#eef4ef; font-weight:800; color:#025526; } .peq{ font-size:.92em; color:#5b6b82; margin:.4em 0 0; } .dic{ text-align:justify; line-height:1.5; font-size:1.08em; border-left:4px solid #025526; background:#f6faf6; padding:.6em .9em; margin:0; }' +
-      '.firmas{ display:flex; justify-content:space-between; gap:60px; padding:0 .5em; margin-top:.8em; } .firmas > div{ flex:1; text-align:center; font-size:.95em; color:#45566c; } .firmas .linea{ border-top:1.5px solid #14233a; margin-bottom:.35em; margin-top:2.6em; } .firmas b{ color:#14233a; }' +
-      '.pie{ text-align:center; font-size:.85em; color:#8493ab; margin-top:.6em; }';
-    const script = '<script>window.addEventListener("load",function(){setTimeout(function(){document.querySelectorAll(".hoja").forEach(function(h){var fs=13.5;while(h.scrollHeight>h.clientHeight+1&&fs>5){fs-=0.25;h.style.fontSize=fs+"px";}});window.focus();window.print();},300);});<\/script>';
+      '.firmas{ display:flex; justify-content:space-between; gap:60px; padding:0 .5em; margin-top:.8em; } .firmas > div{ flex:1; text-align:center; font-size:.95em; color:#45566c; } .firmas .linea{ border-top:1.5px solid #14233a; margin-bottom:.3em; margin-top:2.2em; } .firmas b{ color:#14233a; }' +
+      '.pie{ text-align:center; font-size:.85em; color:#8493ab; margin-top:.4em; }';
+    const script = '<script>window.addEventListener("load",function(){setTimeout(function(){document.querySelectorAll(".hoja").forEach(function(h){var fs=13;while(h.scrollHeight>h.clientHeight+1&&fs>5){fs-=0.25;h.style.fontSize=fs+"px";}});window.focus();window.print();},300);});<\/script>';
     ventana.document.open();
     ventana.document.write('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Informe de calificación final</title><style>' + css + '</style></head><body>' + hojas.join('') + script + '</body></html>');
     ventana.document.close();
