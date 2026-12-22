@@ -1025,6 +1025,7 @@ div[style*="max-width:640px"][style*="box-shadow"], .ruta-hoja{
           <div class="est-cta-fila"><button type="button" class="est-cta" id="studentBeginBtn">Iniciar curso</button><button type="button" class="est-cta est-cta-sec" id="studentRestartBtn" style="display:none;">↻ Iniciar de nuevo</button></div>
         </div>
 
+        <button type="button" id="studentMensajesAviso" style="display:none; width:100%; margin:0 0 12px; padding:14px 16px; border:none; border-radius:14px; background:#c47a00; color:#fff; font-size:15px; font-weight:800; cursor:pointer; text-align:left; font-family:inherit; box-shadow:0 6px 18px rgba(196,122,0,.3);"></button>
         <details class="est-bienvenida est-mensajes" id="studentMensajes" style="display:none;">
           <summary>✉️ Mensajes con tu profesor <span class="est-badge-msg" id="studentMensajesBadge" style="display:none;"></span></summary>
           <div class="est-bienvenida-cuerpo">
@@ -1739,13 +1740,13 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
 
   // Formato: xx-xxx-xxx(x)  ó  xx-LETRA-xxx-xxx(x) (la letra es opcional; el último grupo acepta 3 o 4 dígitos)
   function validarCedula(valor){
-    const patron = /^\d{1,2}(-[A-Za-z]{1,3})?-\d{3}-\d{3,4}$/;
-    return patron.test(valor.trim());
+    // Formato abierto: letras, números, guiones y espacios (2 a 30 caracteres). Sirve para cédulas de cualquier tipo.
+    return /^[A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ][A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ\-\s.\/]{1,29}$/.test(valor.trim());
   }
 
   // El pasaporte es alfanumérico, sin un formato fijo
   function validarPasaporte(valor){
-    return valor.trim().length >= 3;
+    return validarCedula(valor);
   }
 
   // Extrae el ID de un video de YouTube a partir de distintos formatos de enlace
@@ -1785,7 +1786,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
       inputEl.placeholder = 'Ej. AB123456';
     } else {
       labelEl.textContent = 'Número de cédula';
-      inputEl.placeholder = 'Ej. 8-731-123 u 8-PE-731-123';
+      inputEl.placeholder = 'Ej. 8-731-123, 8-PE-731-123 o E-8-12345';
     }
   }
 
@@ -1834,12 +1835,12 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
             return;
           }
           if (tipoDoc === 'cedula' && !validarCedula(cedulaInput.value)) {
-            showError('El formato de la cédula no es válido. Usa xx-xxx-xxx(x) o xx-LETRA-xxx-xxx(x) (ej. 8-731-123 u 8-PE-731-123).');
+            showError('La cédula no es válida. Escríbela con letras, números y guiones, sin símbolos raros (ej. 8-731-123 o E-8-12345).');
             submitBtn.disabled = false;
             return;
           }
           if (tipoDoc === 'pasaporte' && !validarPasaporte(cedulaInput.value)) {
-            showError('Escribe un número de pasaporte válido.');
+            showError('Escribe un número de pasaporte válido (letras y números, sin símbolos raros).');
             submitBtn.disabled = false;
             return;
           }
@@ -8672,12 +8673,12 @@ CONTENIDO DEL CURSO (aquí empieza):
         return;
       }
       if (tipoDoc === 'cedula' && !validarCedula(googleCedulaInput.value)) {
-        googleErrorMsg.textContent = 'El formato de la cédula no es válido. Usa xx-xxx-xxx(x) o xx-LETRA-xxx-xxx(x).';
+        googleErrorMsg.textContent = 'La cédula no es válida. Escríbela con letras, números y guiones, sin símbolos raros (ej. 8-731-123 o E-8-12345).';
         googleErrorMsg.style.display = 'block';
         return;
       }
       if (tipoDoc === 'pasaporte' && !validarPasaporte(googleCedulaInput.value)) {
-        googleErrorMsg.textContent = 'Escribe un número de pasaporte válido.';
+        googleErrorMsg.textContent = 'Escribe un número de pasaporte válido (letras y números, sin símbolos raros).';
         googleErrorMsg.style.display = 'block';
         return;
       }
@@ -8734,6 +8735,12 @@ CONTENIDO DEL CURSO (aquí empieza):
     const sinLeer = mensajesEstCache.filter(m => m.de === 'profesor' && !m.leido).length;
     studentMensajesBadge.style.display = sinLeer ? 'inline-block' : 'none';
     studentMensajesBadge.textContent = sinLeer ? `${sinLeer} nuevo${sinLeer === 1 ? '' : 's'}` : '';
+    const avisoMsg = document.getElementById('studentMensajesAviso');
+    if (avisoMsg) {
+      const visible = sinLeer > 0 && studentMensajes.style.display !== 'none';
+      avisoMsg.style.display = visible ? 'block' : 'none';
+      avisoMsg.textContent = visible ? `✉️ Tienes ${sinLeer} mensaje${sinLeer === 1 ? '' : 's'} nuevo${sinLeer === 1 ? '' : 's'} de tu profesor. Toca aquí para leerlo${sinLeer === 1 ? '' : 's'}.` : '';
+    }
     if (mensajesEstCache.length === 0) {
       studentMensajesLista.innerHTML = '<p class="est-ayuda" style="margin:0;">Aquí podrás escribirle a tu profesor y ver sus respuestas.</p>';
       return;
@@ -8774,6 +8781,10 @@ CONTENIDO DEL CURSO (aquí empieza):
   }
 
   studentMensajes.addEventListener('toggle', () => { if (studentMensajes.open) marcarMensajesLeidosEstudiante(); });
+  document.getElementById('studentMensajesAviso').addEventListener('click', () => {
+    studentMensajes.open = true;
+    studentMensajes.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
   studentMensajeEnviarBtn.addEventListener('click', async () => {
     const texto = studentMensajeInput.value.trim();
     if (!texto || !identidadActual || !identidadActual.uid || !mensajesEstCurso.profesorUid) return;
