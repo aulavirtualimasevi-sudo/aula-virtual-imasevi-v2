@@ -879,6 +879,39 @@ div[style*="max-width:640px"][style*="box-shadow"], .ruta-hoja{
 .vp-preg .ex-enun{ font-size:15.5px; margin:0 0 10px; }
 .vp-preg .ex-opc{ cursor:default; padding-top:9px; padding-bottom:9px; margin-bottom:6px; font-size:14px; }
 .vp-etq{ display:inline-block; padding:4px 12px; border-radius:999px; font-size:11.5px; font-weight:800; margin-bottom:10px; }
+
+/* ===== Diseño v22: lectura más cómoda y elementos visuales ===== */
+.lec-texto{ font-size:16.5px; line-height:1.8; color:#1b2740; letter-spacing:.005em; }
+.lec-texto p{ text-align:left; hyphens:manual; color:#1b2740; }
+.lec-texto p.lec-lead{ font-size:18px; font-weight:500; color:#0f1f3d; background:linear-gradient(90deg,color-mix(in srgb,var(--acento) 10%,#fff),transparent); border-radius:0 14px 14px 0; padding:12px 14px 12px 16px; }
+.lec-texto strong{ color:#0f1f3d; background:linear-gradient(transparent 62%, color-mix(in srgb,var(--acento) 22%,transparent) 0); padding:0 1px; }
+.lec-texto h4.lec-sub{ display:flex; align-items:center; gap:10px; margin:22px 0 10px; font-size:19px; font-weight:800; color:#0f1f3d; }
+.lec-texto h4.lec-sub::before{ content:''; width:6px; height:24px; border-radius:6px; background:var(--acento); flex:none; }
+.lec-callout{ border-left:5px solid var(--c); box-shadow:0 4px 14px rgba(22,35,61,.05); align-items:flex-start; }
+.lec-callout .ico{ flex:none; width:38px; height:38px; border-radius:12px; background:color-mix(in srgb,var(--c) 18%,#fff); display:flex; align-items:center; justify-content:center; font-size:20px; }
+.lec-callout .cuerpo{ flex:1; min-width:0; }
+.lec-callout .txt p{ margin:0 0 6px; text-align:left; font-size:15.5px; }
+.lec-callout .txt p:last-child{ margin-bottom:0; }
+.lec-callout .txt ul, .lec-callout .txt ol{ margin:6px 0 4px; padding-left:20px; list-style:revert; display:block; }
+.lec-callout .txt ul li, .lec-callout .txt ol li{ background:none; border:none; padding:2px 0; counter-increment:none; position:static; }
+.lec-callout .txt ul li::before, .lec-callout .txt ol li::before{ content:none; }
+.lec-cifras{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:0 0 16px; }
+.lec-cifra{ text-align:center; padding:16px 12px; border-radius:18px; color:#fff; background:linear-gradient(135deg,var(--acento),color-mix(in srgb,var(--acento) 50%,#111827)); box-shadow:0 8px 20px color-mix(in srgb,var(--acento) 30%,transparent); }
+.lec-cifra b{ display:block; font-size:34px; line-height:1.1; font-weight:900; }
+.lec-cifra span{ display:block; margin-top:6px; font-size:13.5px; line-height:1.4; opacity:.95; }
+.lec-cita{ margin:0 0 18px; padding:16px 20px 14px 56px; position:relative; border-radius:16px; background:#f8fafc; border:1px solid var(--line); }
+.lec-cita::before{ content:'“'; position:absolute; left:14px; top:-2px; font-size:60px; line-height:1; font-family:Georgia,serif; color:var(--acento); }
+.lec-cita p{ margin:0; font-size:17px; font-style:italic; text-align:left; }
+.lec-cita cite{ display:block; margin-top:6px; font-size:13px; font-style:normal; font-weight:700; color:#6b7a95; }
+.lec-tabla-wrap{ overflow-x:auto; margin:0 0 16px; -webkit-overflow-scrolling:touch; }
+.lec-tabla-wrap .lec-tabla{ margin:0; min-width:340px; }
+.lec-tabla tr:first-child td{ background:var(--acento); color:#fff; }
+.lec-tabla tr:nth-child(even) td{ background:#f8fafc; }
+.lec-tabla tr:first-child td{ background:var(--acento); }
+.lec-tabla td:first-child{ font-weight:700; }
+.lec-fig img{ border:1px solid var(--line); background:#fff; }
+.lec-card{ background:linear-gradient(#fff,#fff) padding-box; }
+@media (max-width:600px){ .lec-texto{ font-size:16px; line-height:1.75; } .lec-cifra b{ font-size:28px; } }
 </style>
 </head>
 <body>
@@ -3476,10 +3509,32 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
   const LEC_CALLOUTS = {
     'importante': ['⚠️', '#f59e0b', 'Importante'], 'recuerda': ['🧠', '#8b5cf6', 'Recuerda'], 'ejemplo': ['💡', '#0ea5a4', 'Ejemplo'],
     'nota': ['📝', '#3b82f6', 'Nota'], 'atencion': ['🚨', '#ef4444', 'Atención'], 'dato curioso': ['✨', '#ec4899', 'Dato curioso'],
-    'consejo': ['🎯', '#10b981', 'Consejo'], 'definicion': ['📖', '#6366f1', 'Definición'], 'clave': ['🔑', '#f59e0b', 'Idea clave']
+    'consejo': ['🎯', '#10b981', 'Consejo'], 'definicion': ['📖', '#6366f1', 'Definición'], 'clave': ['🔑', '#f59e0b', 'Idea clave'],
+    'objetivo': ['🎯', '#0ea5a4', 'Objetivo'], 'objetivos': ['🎯', '#0ea5a4', 'Objetivos'],
+    'puntos clave': ['🔑', '#0ea5a4', 'Puntos clave'], 'resumen': ['📌', '#6366f1', 'En resumen'], 'en resumen': ['📌', '#6366f1', 'En resumen'],
+    'caso practico': ['🧩', '#3b82f6', 'Caso práctico'], 'caso': ['🧩', '#3b82f6', 'Caso práctico'],
+    'paso a paso': ['🪜', '#10b981', 'Paso a paso'], 'piensa': ['🤔', '#ec4899', 'Para pensar'],
+    'mito': ['❌', '#ef4444', 'Mito'], 'realidad': ['✅', '#10b981', 'Realidad'],
+    'advertencia': ['⛔', '#ef4444', 'Advertencia'], 'truco': ['⚡', '#f59e0b', 'Truco'], 'sabias que': ['✨', '#ec4899', '¿Sabías que?']
   };
 
-  // Convierte el texto de una pantalla en tarjetas, listas, recuadros y pasos (todo con el texto ya escapado)
+  // Cuerpo de un recuadro: párrafos, listas con viñeta y pasos numerados (todo ya escapado)
+  function cuerpoRecuadro(txt){
+    const lineas = String(txt).split('\n').map(l => l.trim()).filter(Boolean);
+    const out = [];
+    let lista = null;
+    const cerrar = () => { if (lista) { out.push(`<${lista.t}>${lista.items.map(i => `<li>${textoBloqueAHtml(i)}</li>`).join('')}</${lista.t}>`); lista = null; } };
+    lineas.forEach(l => {
+      const mu = l.match(/^[•\-*·]\s+(.*)$/), mo = l.match(/^\d+[.)]\s+(.*)$/);
+      const t = mu ? 'ul' : (mo ? 'ol' : null);
+      if (t) { if (!lista || lista.t !== t) { cerrar(); lista = { t, items: [] }; } lista.items.push((mu || mo)[1]); }
+      else { cerrar(); out.push(`<p>${textoBloqueAHtml(l)}</p>`); }
+    });
+    cerrar();
+    return out.join('');
+  }
+
+  // Convierte el texto de una pantalla en tarjetas, listas, recuadros, cifras, citas y pasos
   function renderTextoLeccion(texto, esPrimero){
     const parrafos = String(texto).split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
     let primeroUsado = false;
@@ -3488,18 +3543,27 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
       const mi = p.match(/^\[\[IMG:(\S+)\]\]$/);
       if (mi) return `<figure class="lec-fig"><img class="lec-img" src="${escaparHtmlImp(mi[1])}" alt="Imagen de la lección"><small>🔍 Toca la imagen para verla en grande · <button type="button" class="lec-recargar">¿No se ve? Recargar</button></small></figure>`;
       const lineas = p.split('\n').map(l => l.trim()).filter(Boolean);
-      const m = p.match(/^[^\p{L}\p{N}]*([\p{L} ]{3,14}?)\s*:\s*([\s\S]+)$/u);
+      const m = p.match(/^[^\p{L}\p{N}]*([\p{L} ¿?]{3,14}?)\s*:\s*([\s\S]+)$/u);
       if (m) {
         const clave = normalizarEtiqueta(m[1]);
+        if (clave === 'subtitulo') return `<h4 class="lec-sub">${inline(m[2].replace(/\n/g, ' '))}</h4>`;
+        if (clave === 'cifra' || clave === 'dato') {
+          const cifras = lineas.map(l => l.replace(/^[^\p{L}\p{N}]*(?:cifra|dato)\s*:\s*/iu, '')).map(l => { const [a, ...r] = l.split(/\s*\|\s*/); return `<div class="lec-cifra"><b>${inline(a)}</b><span>${inline(r.join(' | '))}</span></div>`; });
+          return `<div class="lec-cifras">${cifras.join('')}</div>`;
+        }
+        if (clave === 'cita') {
+          const [q, autor] = m[2].replace(/\n/g, ' ').split(/\s+[—–]\s+/);
+          return `<blockquote class="lec-cita"><p>${inline(q.replace(/^["“]|["”]$/g, ''))}</p>${autor ? `<cite>— ${inline(autor)}</cite>` : ''}</blockquote>`;
+        }
         if (LEC_CALLOUTS[clave]) {
           const [ico, color, tit] = LEC_CALLOUTS[clave];
-          return `<div class="lec-callout" style="--c:${color}"><div class="ico">${ico}</div><div><div class="tit">${tit}</div><div class="txt">${inline(m[2]).replace(/\n/g, '<br>')}</div></div></div>`;
+          return `<div class="lec-callout" style="--c:${color}"><div class="ico">${ico}</div><div class="cuerpo"><div class="tit">${tit}</div><div class="txt">${cuerpoRecuadro(m[2])}</div></div></div>`;
         }
       }
       if (lineas.every(l => /^[•\-*·]\s+/.test(l))) return '<ul>' + lineas.map(l => `<li>${inline(l.replace(/^[•\-*·]\s+/, ''))}</li>`).join('') + '</ul>';
       if (lineas.length > 1 && lineas.every(l => /^\d+[.)]\s+/.test(l))) return '<ol>' + lineas.map(l => `<li>${inline(l.replace(/^\d+[.)]\s+/, ''))}</li>`).join('') + '</ol>';
-      if (lineas.length > 1 && lineas.every(l => l.includes(' | '))) return '<table class="lec-tabla">' + lineas.map(l => '<tr>' + l.split(' | ').map(c => `<td>${inline(c)}</td>`).join('') + '</tr>').join('') + '</table>';
-      if (lineas.length === 1 && /^\*\*[^*]+\*\*:?$/.test(lineas[0]) && lineas[0].length < 90) return `<h4>${escaparHtmlImp(lineas[0].replace(/\*\*/g, '').replace(/:$/, ''))}</h4>`;
+      if (lineas.length > 1 && lineas.every(l => l.includes(' | '))) return '<div class="lec-tabla-wrap"><table class="lec-tabla">' + lineas.map(l => '<tr>' + l.split(' | ').map(c => `<td>${inline(c)}</td>`).join('') + '</tr>').join('') + '</table></div>';
+      if (lineas.length === 1 && /^\*\*[^*]+\*\*:?$/.test(lineas[0]) && lineas[0].length < 90) return `<h4 class="lec-sub">${escaparHtmlImp(lineas[0].replace(/\*\*/g, '').replace(/:$/, ''))}</h4>`;
       const lead = esPrimero && !primeroUsado && p.length < 420;
       primeroUsado = true;
       return `<p${lead ? ' class="lec-lead"' : ''}>${lineas.map(inline).join('<br>')}</p>`;
@@ -6112,7 +6176,27 @@ Primer párrafo del contenido. Escribe con frases claras y párrafos de 3 a 6 l�
 
 Segundo párrafo del contenido. Los párrafos seguidos se reparten en pantallas de tamaño parecido.
 
-Importante: así se escribe un recuadro destacado. También sirven Recuerda:, Ejemplo:, Nota:, Atención:, Dato curioso:, Consejo:, Definición: y Clave:.
+Objetivo: Al terminar este subtema podrás explicar la idea principal con tus propias palabras.
+
+Subtítulo: Título de una sección dentro del subtema
+
+Importante: así se escribe un recuadro destacado. También sirven Recuerda:, Ejemplo:, Nota:, Atención:, Advertencia:, Dato curioso:, Consejo:, Truco:, Definición:, Clave:, Caso práctico:, Piensa:, En resumen:, y la pareja Mito: / Realidad:.
+
+Cifra: 90% | texto que explica la cifra (se ve como una tarjeta con número grande)
+
+Cita: Texto de una cita. — Nombre del autor
+
+Paso a paso: Título del procedimiento
+1. Primer paso
+2. Segundo paso
+
+Tipo | Dato | Otro dato
+Fila uno | Valor | Valor
+Fila dos | Valor | Valor
+
+Puntos clave:
+- Primera idea que debe recordar
+- Segunda idea que debe recordar
 
 - Las líneas que empiezan con guion se ven como lista
 - Otro elemento de la lista
@@ -6179,21 +6263,29 @@ RESPUESTA: A
 `;
 
   const IMPORT_PLANTILLA_EVAL_MODULO = `PLANTILLA: EXÁMENES DE MÓDULO (llevan nota)
-Sirve para subir o cambiar las preguntas del examen de cada módulo.
-Escribe el nombre del módulo igual que en tu curso (o respeta el mismo orden: Módulo 1, Módulo 2...).
-Todo lo que escribas antes del primer módulo o de la primera pregunta se ignora (como estas notas). Estas preguntas también pasan solas al banco del examen final.
+Todo lo que escribas antes del primer "MÓDULO 1:" se ignora (como estas notas).
+Escribe el nombre del módulo igual que en tu curso (o respeta el mismo orden: Módulo 1, Módulo 2...). Debajo van las preguntas de su examen.
+Estas preguntas pasan solas al banco del examen final, así que conviene escribir entre 10 y 20 por módulo.
+Si subes esta plantilla tal cual, se cargarán preguntas de ejemplo.
 
-MÓDULO 1: Nombre del primer módulo
+MÓDULO 1: Fundamentos de la seguridad vial
 
-PREGUNTA: Enunciado de una pregunta de opción múltiple
-A) Primera opción
-B) Segunda opción
-C) Tercera opción
-D) Cuarta opción
+PREGUNTA: ¿Qué significa una señal circular con borde rojo y una franja diagonal?
+A) Que existe un peligro adelante
+B) Que se prohíbe la acción dibujada en su interior
+C) Que se indica un servicio cercano
+D) Que se permite el paso preferente
 RESPUESTA: B
 
-PREGUNTA: Enunciado de una pregunta de verdadero o falso
-RESPUESTA: Verdadero
+PREGUNTA: ¿Cuál es el procedimiento correcto al llegar a una señal de pare?
+A) Reducir la velocidad y continuar si la vía está libre
+B) Tocar la bocina y avanzar con precaución
+C) Detener el vehículo por completo, observar y avanzar cuando esté libre
+D) Cambiar de carril para no detenerse
+RESPUESTA: C
+
+PREGUNTA: Las señales de tránsito solo obligan cuando hay un agente de tránsito presente.
+RESPUESTA: Falso
 
 MÓDULO 2: Nombre del segundo módulo
 
@@ -6206,41 +6298,74 @@ RESPUESTA: A
 `;
 
   const IMPORT_PLANTILLA_EVAL_FINAL = `PLANTILLA: PREGUNTAS EXTRA DEL EXAMEN FINAL (llevan nota)
-El examen final ya toma solo todas las preguntas de los exámenes de los módulos.
-Usa esta plantilla únicamente si quieres AGREGAR preguntas propias del examen final.
+El examen final ya toma automáticamente todas las preguntas de los exámenes de los módulos.
+Usa esta plantilla únicamente si quieres AGREGAR preguntas propias del examen final (por ejemplo, preguntas que integren varios módulos).
 No hace falta escribir módulos: todas las preguntas de este archivo van al banco del examen final.
-Todo lo que escribas antes del primer módulo o de la primera pregunta se ignora (como estas notas).
+Todo lo que escribas antes de la primera pregunta se ignora (como estas notas).
 
-PREGUNTA: Enunciado de una pregunta de opción múltiple
-A) Primera opción
-B) Segunda opción
-C) Tercera opción
-D) Cuarta opción
-RESPUESTA: C
+PREGUNTA: Un conductor llega a una intersección con señal de pare y ve que no viene nadie. ¿Qué debe hacer?
+A) Reducir la velocidad y seguir
+B) Detenerse por completo, observar y avanzar cuando la vía esté libre
+C) Tocar la bocina y pasar
+D) Cambiar de carril para evitar detenerse
+RESPUESTA: B
 
-PREGUNTA: Enunciado de una pregunta de verdadero o falso
+PREGUNTA: Las señales reglamentarias, preventivas e informativas tienen la misma función.
 RESPUESTA: Falso
-`;
 
-  const IMPORT_PLANTILLA_EVAL_TEMA = `PLANTILLA: RETROALIMENTACIÓN DE TEMAS (repaso, no lleva nota)
-Escribe el módulo y el tema igual que en tu curso (o respeta el mismo orden).
-Todo lo que escribas antes del primer módulo o de la primera pregunta se ignora (como estas notas).
-
-MÓDULO 1: Nombre del primer módulo
-
-TEMA 1: Nombre del primer tema
-
-PREGUNTA: Enunciado de una pregunta de opción múltiple
+PREGUNTA: Escribe aquí otra pregunta de ejemplo
 A) Primera opción
 B) Segunda opción
 C) Tercera opción
 D) Cuarta opción
 RESPUESTA: D
+`;
 
-TEMA 2: Nombre del segundo tema
+  const IMPORT_PLANTILLA_EVAL_TEMA = `PLANTILLA: RETROALIMENTACIÓN DE TEMAS (repaso, no lleva nota)
+Todo lo que escribas antes del primer "MÓDULO 1:" se ignora (como estas notas).
+Escribe el módulo y el tema con el MISMO nombre que en tu curso (o en el mismo orden). Debajo de cada tema van sus preguntas de repaso.
+Si subes esta plantilla tal cual, se cargarán preguntas de ejemplo.
 
-PREGUNTA: Pregunta de verdadero o falso
-RESPUESTA: Verdadero
+MÓDULO 1: Fundamentos de la seguridad vial
+
+TEMA 1: Las señales de tránsito
+
+PREGUNTA: ¿Qué indica una señal preventiva?
+A) Una obligación que se debe cumplir
+B) Un peligro que hay más adelante en la vía
+C) La ruta hacia un servicio cercano
+D) Una prohibición permanente de adelantar
+RESPUESTA: B
+
+PREGUNTA: ¿Cuántos tipos de señales de tránsito se estudian en este tema?
+A) Dos
+B) Cuatro
+C) Tres
+D) Cinco
+RESPUESTA: C
+
+PREGUNTA: Al llegar a una señal de pare, basta con reducir la velocidad si no viene ningún vehículo.
+RESPUESTA: Falso
+
+TEMA 2: La convivencia en la vía
+
+PREGUNTA: ¿Quién tiene mayor responsabilidad de proteger a los más vulnerables de la vía?
+A) El peatón
+B) El ciclista
+C) El conductor del vehículo más grande y rápido
+D) El agente de tránsito únicamente
+RESPUESTA: C
+
+MÓDULO 2: Nombre del segundo módulo
+
+TEMA 1: Primer tema del segundo módulo
+
+PREGUNTA: Escribe aquí otra pregunta de ejemplo
+A) Primera opción
+B) Segunda opción
+C) Tercera opción
+D) Cuarta opción
+RESPUESTA: A
 `;
 
   const IMPORT_INSTRUCCIONES_IA = `INSTRUCCIONES PARA LA IA: ORGANIZAR UN CURSO PARA EL AULA VIRTUAL IMASEVI
@@ -6251,7 +6376,7 @@ REGLAS DE FORMATO (obligatorias)
 1. Devuelve SOLO el curso ya organizado, dentro de UN único bloque de código (texto plano), sin saludos ni explicaciones antes o después.
 2. Jerarquía: MÓDULO > TEMA > SUBTEMA. Cada título va en su propia línea, así: "MÓDULO 1: Nombre", "TEMA 1: Nombre", "SUBTEMA 1: Nombre". La palabra clave va en MAYÚSCULAS, seguida del número y dos puntos. La numeración de TEMA se reinicia en cada módulo, y la de SUBTEMA en cada tema.
 3. El texto que va debajo de un título es su contenido. Separa los párrafos con una línea en blanco. Párrafos de 3 a 6 líneas, con lenguaje claro y directo. Cada SUBTEMA debe tener entre 2 y 6 párrafos.
-4. No uses asteriscos, almohadillas (#), negritas, tablas ni emojis: solo texto plano. Si necesitas una lista, escribe cada elemento en una línea que empiece con "- " (o numerada "1. ", "2. " si son pasos). Para destacar una idea escribe un párrafo que empiece con "Importante:", "Recuerda:", "Ejemplo:", "Nota:", "Atención:", "Dato curioso:", "Consejo:", "Definición:" o "Clave:" (la plataforma lo mostrará como un recuadro de color). Úsalos con moderación: 1 o 2 por subtema.
+4. No uses almohadillas (#), asteriscos sueltos, tablas de Markdown ni emojis. Se permite **negrita** solo en 1 a 3 términos clave por párrafo. Para que el curso se vea atractivo usa estos elementos, cada uno en su propio párrafo y empezando con la palabra clave y dos puntos: "Objetivo:", "Objetivos:" (con lista), "Subtítulo:", "Definición:", "Ejemplo:", "Caso práctico:", "Importante:", "Recuerda:", "Atención:", "Advertencia:", "Consejo:", "Truco:", "Dato curioso:", "Nota:", "Mito:" seguido de "Realidad:", "Piensa:", "Puntos clave:" (con lista), "En resumen:", "Paso a paso:" (título y debajo pasos numerados 1. 2. 3.), "Cifra: 90% | explicación" (tarjeta con número grande; solo cifras que estén en el material) y "Cita: texto — Autor" (solo si está en el material). Listas: líneas que empiezan con "- ". Tablas: una fila por línea con las columnas separadas por " | " y la primera fila como encabezados. Úsalos con criterio: cada subtema debe empezar con un "Objetivo:" y un párrafo corto de apertura, desarrollarse con párrafos de 2 a 4 líneas y al menos un elemento visual (lista, tabla, pasos, cifra, ejemplo o caso), y cerrar con "Puntos clave:" o "En resumen:". Máximo 3 recuadros por subtema y nunca más de 2 seguidos.
 5. Conserva TODA la información importante del material (cifras, normas, definiciones, ejemplos). Puedes ordenar, corregir la redacción y quitar repeticiones, pero NO inventes datos ni agregues contenido que no esté en el material.
 6. REFLEXIÓN: al final de cada subtema escribe una línea "REFLEXIÓN: ..." con una pregunta abierta que haga pensar al estudiante (1 o 2 por subtema; cada una en su propia línea que empiece con "REFLEXIÓN:").
 7. ACTIVIDAD: al final de cada tema (después de sus subtemas) escribe "ACTIVIDAD: ..." con una consigna práctica (solo una por tema).
