@@ -1122,10 +1122,22 @@ div[style*="max-width:640px"][style*="box-shadow"], .ruta-hoja{
           <div id="bienvenidaStatus" style="font-size:12px; color:var(--teal); display:none;">Guardado ✓. Ya se aplica a todos los cursos.</div>
         </div>
 
+        <h3>👥 Usuarios de la plataforma</h3>
+        <div style="border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:22px; background:#fff;">
+          <p style="margin:0 0 10px; font-size:12.5px; line-height:1.6; color:var(--ink-soft);">Aquí puedes ver a los profesores y estudiantes y eliminar a quien ya no debe estar (por ejemplo, un profesor de prueba). Al eliminar a un profesor, sus cursos quedan «Sin asignar». <strong>Importante:</strong> esto lo quita de las listas de la plataforma; para que además no pueda volver a entrar, bórralo también en Firebase › Authentication › Users.</p>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+            <button type="button" id="usuariosVerBtn" style="padding:8px 14px; border:none; border-radius:8px; background:var(--ink); color:#fff; font-size:12.5px; font-weight:700; cursor:pointer;">👥 Mostrar usuarios</button>
+            <select id="usuariosRolSel" style="padding:8px 10px; border:1px solid var(--line); border-radius:8px; font-size:13px;"><option value="profesor">Profesores</option><option value="estudiante">Estudiantes</option><option value="administrador">Administradores</option></select>
+            <input type="search" id="usuariosBuscar" placeholder="Buscar por nombre o correo…" style="padding:8px 10px; border:1px solid var(--line); border-radius:8px; font-size:13px; min-width:200px;">
+          </div>
+          <div id="usuariosLista" style="font-size:13px;"></div>
+        </div>
+
         <h3>🧹 Dejar la plataforma en blanco (borrar datos de prueba)</h3>
         <div style="border:1.5px solid #fecaca; background:#fef2f2; border-radius:14px; padding:14px; margin-bottom:22px; font-size:12.5px; line-height:1.6; color:#7f1d1d;">
           <p style="margin:0 0 8px;"><strong>Esto no se puede deshacer.</strong> Se conservan las cuentas de usuarios (Administrador, Profesores y Estudiantes), la bienvenida de la plataforma y el encabezado de impresión.</p>
           <label style="display:flex; gap:8px; align-items:flex-start; margin-bottom:6px;"><input type="checkbox" id="limpiarCursosChk" checked style="margin-top:3px;"> <span><strong>Borrar todos los cursos</strong> con sus módulos, temas, subtemas, contenido, preguntas, respuestas, notas, mensajes, foros y registros de entradas.</span></label>
+          <label style="display:flex; gap:8px; align-items:flex-start; margin-bottom:6px;"><input type="checkbox" id="limpiarUsuChk" style="margin-top:3px;"> <span><strong>Eliminar también a los profesores y estudiantes de prueba</strong> de la lista de usuarios (se conservan los administradores). Úsalo el día del lanzamiento. Después borra esas cuentas también en Firebase › Authentication.</span></label>
           <label style="display:flex; gap:8px; align-items:flex-start; margin-bottom:10px;"><input type="checkbox" id="limpiarEstChk" checked style="margin-top:3px;"> <span><strong>Reiniciar a los estudiantes</strong>: quedan sin cursos matriculados, sin avance y con el tiempo de permanencia en cero (siguen pudiendo entrar con su cuenta).</span></label>
           <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
             <input type="text" id="limpiarConfirmaInput" placeholder="Escribe BORRAR para confirmar" style="padding:8px 10px; border:1px solid #fca5a5; border-radius:8px; font-size:13px; min-width:210px;">
@@ -1296,6 +1308,15 @@ div[style*="max-width:640px"][style*="box-shadow"], .ruta-hoja{
   const parametrosURL = new URLSearchParams(window.location.search);
   const cursoInvitacionId = parametrosURL.get('c') || parametrosURL.get('curso');
   let cursoInvitacionNombre = parametrosURL.get('nombre');
+  // El curso del enlace se recuerda unos días: si el estudiante entra después sin el enlace, igual se le suma el curso nuevo
+  let cursoPendienteId = null;
+  try {
+    if (cursoInvitacionId) localStorage.setItem('imasevi_curso_pendiente', JSON.stringify({ id: cursoInvitacionId, ts: Date.now() }));
+    else {
+      const pend = JSON.parse(localStorage.getItem('imasevi_curso_pendiente') || 'null');
+      if (pend && pend.id && Date.now() - pend.ts < 7 * 86400000) cursoPendienteId = pend.id;
+    }
+  } catch (err) { /* sin almacenamiento: solo funciona el enlace directo */ }
   if (cursoInvitacionId) {
     currentRole = 'estudiante';
     mode = 'register';
@@ -1803,7 +1824,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
       'auth/user-not-found': 'No existe una cuenta con ese correo.',
       'auth/wrong-password': 'La contraseña es incorrecta.',
       'auth/invalid-credential': 'Correo o contraseña incorrectos.',
-      'auth/email-already-in-use': 'Ya existe una cuenta con ese correo. Intenta iniciar sesión.',
+      'auth/email-already-in-use': 'Ya tienes una cuenta con ese correo. Pulsa «Iniciar sesión» (abajo) y entra: el curso nuevo se agregará solo a tu cuenta.',
       'auth/weak-password': 'La contraseña debe tener al menos 6 caracteres.',
       'auth/too-many-requests': 'Demasiados intentos. Espera un momento e intenta de nuevo.',
       'auth/missing-email': 'Escribe tu correo electrónico.',
@@ -3191,6 +3212,106 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
   }
 
   // Carga en paralelo (todas las consultas de un mismo nivel salen a la vez) para que sea mucho más rápido
+  // ======================= PANTALLAS PAREJAS PARA EL ESTUDIANTE =======================
+  // Reúne los textos de cada subtema y los vuelve a repartir en pantallas de tamaño parecido.
+  // Las imágenes quedan dentro de la pantalla donde corresponden (ya no ocupan una pantalla sola)
+  // y los videos siguen siendo una pantalla propia. Así el curso no se siente más largo de lo que es.
+  const EQ_MAX = 1700, EQ_PESO_IMG = 520;
+
+  function armarPantallasEquilibradas(plantilla, unidades){
+    const esTitulo = (u) => u.txt && u.txt.length < 80 && !/[.!?…]\s*$/.test(u.txt);
+    const atomos = [];
+    for (let k = 0; k < unidades.length; k++) {
+      const grupo = [unidades[k]];
+      while (esTitulo(grupo[grupo.length - 1]) && k + 1 < unidades.length) { k++; grupo.push(unidades[k]); }
+      atomos.push({ unidades: grupo, peso: grupo.reduce((s, u) => s + u.peso, 0) });
+    }
+    const total = atomos.reduce((s, a) => s + a.peso, 0);
+    const n = Math.max(1, Math.ceil(total / EQ_MAX));
+    const pantallas = [];
+    let actual = [], acum = 0, k = 1;
+    atomos.forEach((a, idx) => {
+      actual.push(a); acum += a.peso;
+      const meta = k * total / n, quedan = atomos.length - idx - 1;
+      if (k < n && quedan >= (n - k) && acum >= meta - a.peso / 2) { pantallas.push(actual); actual = []; k++; }
+    });
+    if (actual.length) pantallas.push(actual);
+    return pantallas.map((p, i) => {
+      const us = p.flatMap(a => a.unidades);
+      if (us.length === 1 && us[0].img) return { ...us[0].it };
+      const contenido = us.map(u => u.img ? '[[IMG:' + u.img + ']]' : u.txt).join('\n\n');
+      const origen = us[0].it;
+      return { ...plantilla, bloque: { ...origen.bloque, tipo: 'texto', contenido, id: (origen.bloque.id || 'b') + '_p' + i } };
+    });
+  }
+
+  // Un párrafo larguísimo (sin saltos de línea) se parte en trozos de unos 650 caracteres, cortando donde termina una frase
+  function trozosDeParrafo(p){
+    if (p.length <= 1000 || p.includes('\n')) return [p];
+    const frases = p.split(/(?<=[.!?…])\s+/);
+    const piezas = [];
+    let actual = '';
+    const meter = (t) => { if (actual && (actual.length + t.length + 1) > 650) { piezas.push(actual); actual = t; } else actual = actual ? actual + ' ' + t : t; };
+    frases.forEach(f => {
+      if (f.length <= 900) meter(f);
+      else f.split(/\s+/).forEach(w => meter(w));
+    });
+    if (actual) piezas.push(actual);
+    return piezas;
+  }
+
+  function equilibrarFlat(flat){
+    const salida = [];
+    let i = 0;
+    while (i < flat.length) {
+      const base = flat[i];
+      let j = i;
+      while (j < flat.length && flat[j].moduloId === base.moduloId && flat[j].temaId === base.temaId && flat[j].subtemaId === base.subtemaId) j++;
+      const grupo = flat.slice(i, j); i = j;
+      let unidades = [];
+      const volcar = () => { if (unidades.length) salida.push(...armarPantallasEquilibradas(grupo[0], unidades)); unidades = []; };
+      for (const it of grupo) {
+        const b = it.bloque || {};
+        if (b.tipo === 'video') { volcar(); salida.push(it); }
+        else if (b.tipo === 'imagen') unidades.push({ img: b.contenido, peso: EQ_PESO_IMG, it });
+        else String(b.contenido || '').split(/\n\s*\n/).map(p => p.trim()).filter(Boolean).forEach(p => trozosDeParrafo(p).forEach(t => unidades.push({ txt: t, peso: t.length, it })));
+      }
+      volcar();
+    }
+    return salida;
+  }
+
+  // Si una imagen no carga (servicio externo caído), el estudiante lo entiende y puede seguir
+  (function(){
+    const st = document.createElement('style');
+    st.textContent = '.lec-recargar{ border:none; background:none; color:var(--acento,#025526); font-weight:700; text-decoration:underline; cursor:pointer; font-size:inherit; font-family:inherit; padding:0; } .lec-img-fallo{ padding:18px; border:2px dashed #e3b341; background:#fff8e6; border-radius:12px; color:#7a5a00; font-size:14px; text-align:center; line-height:1.5; }';
+    document.head.appendChild(st);
+    document.addEventListener('error', (e) => {
+      const im = e.target;
+      if (!im || !im.classList || !im.classList.contains('lec-img') || im.dataset.fallo) return;
+      im.dataset.fallo = '1';
+      const aviso = document.createElement('div');
+      aviso.className = 'lec-img-fallo';
+      aviso.innerHTML = '🖼️ Esta imagen no se pudo mostrar en este momento (puede ser un problema temporal de internet).<br>Puedes continuar con la lección. <button type="button" class="lec-recargar">Intentar de nuevo</button>';
+      aviso.dataset.src = im.getAttribute('src');
+      im.style.display = 'none';
+      im.parentNode.insertBefore(aviso, im);
+    }, true);
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest && e.target.closest('.lec-recargar');
+      if (!b) return;
+      const fig = b.closest('figure') || b.closest('.lec-img-fallo');
+      if (!fig) return;
+      const aviso = fig.classList.contains('lec-img-fallo') ? fig : fig.querySelector('.lec-img-fallo');
+      const im = aviso ? aviso.parentNode.querySelector('.lec-img') : fig.querySelector('.lec-img');
+      if (!im) return;
+      const base = (aviso && aviso.dataset.src) || im.getAttribute('src');
+      if (aviso) aviso.remove();
+      delete im.dataset.fallo; im.style.display = '';
+      im.src = base + (base.includes('?') ? '&' : '?') + 'r=' + Date.now();
+    });
+  })();
+
   async function cargarContenidoDelCurso(cursoId){
     const lista = (snap) => ordenarPorCampoOrden(snap.docs.map(d => ({ id: d.id, ...d.data() })));
     const consulta = (col, campo, valor) => getDocs(query(collection(db, col), where(campo, '==', valor))).then(lista);
@@ -3220,7 +3341,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
         });
       }
     }
-    return flat;
+    return equilibrarFlat(flat);
   }
 
   // ----- Vista previa: el Administrador ve el curso tal como lo ve el estudiante (sin guardar nada) -----
@@ -3313,7 +3434,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
           const v = construirVisorDeVideo(it.bloque.contenido);
           html += `<div class="lec-card">${meta}${v || '<p style="color:var(--danger);">Este enlace de video no se reconoce (usa YouTube o Google Drive).</p>'}<p class="vid-aviso">▶️ Así se ve el video. El alumno tendrá abajo el botón Continuar.</p></div>`;
         } else if (it.bloque.tipo === 'imagen') {
-          html += `<div class="lec-card">${meta}<figure class="lec-fig"><img class="lec-img" src="${E(it.bloque.contenido)}" alt="Imagen"><small>🔍 Toca la imagen para verla en grande</small></figure></div>`;
+          html += `<div class="lec-card">${meta}<figure class="lec-fig"><img class="lec-img" src="${E(it.bloque.contenido)}" alt="Imagen"><small>🔍 Toca la imagen para verla en grande · <button type="button" class="lec-recargar">¿No se ve? Recargar</button></small></figure></div>`;
         } else {
           const primero = !misBloques.slice(0, posSub - 1).some(q => q.it.bloque.tipo === 'texto');
           html += `<div class="lec-card">${meta}<div class="lec-texto">${renderTextoLeccion(it.bloque.contenido, primero)}</div></div>`;
@@ -3364,6 +3485,8 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
     let primeroUsado = false;
     const inline = (t) => textoBloqueAHtml(t);
     return parrafos.map(p => {
+      const mi = p.match(/^\[\[IMG:(\S+)\]\]$/);
+      if (mi) return `<figure class="lec-fig"><img class="lec-img" src="${escaparHtmlImp(mi[1])}" alt="Imagen de la lección"><small>🔍 Toca la imagen para verla en grande · <button type="button" class="lec-recargar">¿No se ve? Recargar</button></small></figure>`;
       const lineas = p.split('\n').map(l => l.trim()).filter(Boolean);
       const m = p.match(/^[^\p{L}\p{N}]*([\p{L} ]{3,14}?)\s*:\s*([\s\S]+)$/u);
       if (m) {
@@ -3460,7 +3583,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
       contenidoSeccionIntro.style.display = esInicioDeSubtema ? 'block' : 'none';
       contenidoBreadcrumb.style.display = 'flex';
       contenidoBody.classList.add('lec-mode');
-      contenidoBody.innerHTML = `<div class="lec-card">${metaHtml}<figure class="lec-fig"><img class="lec-img" src="${escaparHtmlImp(item.bloque.contenido)}" alt="Imagen de la lección"><small>🔍 Toca la imagen para verla en grande</small></figure></div>`;
+      contenidoBody.innerHTML = `<div class="lec-card">${metaHtml}<figure class="lec-fig"><img class="lec-img" src="${escaparHtmlImp(item.bloque.contenido)}" alt="Imagen de la lección"><small>🔍 Toca la imagen para verla en grande · <button type="button" class="lec-recargar">¿No se ve? Recargar</button></small></figure></div>`;
       contenidoSiguienteBtn.style.display = 'inline-block';
       contenidoSiguienteBtn.textContent = contenidoIndex === contenidoFlat.length - 1 ? 'Finalizar ✓' : 'Siguiente →';
     } else {
@@ -7831,10 +7954,11 @@ CONTENIDO DEL CURSO (aquí empieza):
   limpiarBtn.addEventListener('click', async () => {
     const quiereCursos = document.getElementById('limpiarCursosChk').checked;
     const quiereEst = document.getElementById('limpiarEstChk').checked;
+    const quiereUsu = document.getElementById('limpiarUsuChk').checked;
     const estado = document.getElementById('limpiarEstado');
     const confirma = document.getElementById('limpiarConfirmaInput');
     const msg = (t, color) => { estado.style.display = 'block'; estado.style.color = color || '#7f1d1d'; estado.innerHTML = t; };
-    if (!quiereCursos && !quiereEst) { msg('Marca al menos una opción.'); return; }
+    if (!quiereCursos && !quiereEst && !quiereUsu) { msg('Marca al menos una opción.'); return; }
     if (confirma.value.trim().toUpperCase() !== 'BORRAR') { msg('Para continuar escribe la palabra BORRAR en el cuadro.'); return; }
     if (!confirm('Última advertencia: se borrarán los datos seleccionados y NO se pueden recuperar.\n\n¿Continuar?')) return;
     limpiarBtn.disabled = true;
@@ -7866,11 +7990,87 @@ CONTENIDO DEL CURSO (aquí empieza):
           }
         } catch (err) { fallos.push('usuarios'); }
       }
+      if (quiereUsu) {
+        msg('Eliminando profesores y estudiantes de prueba…', 'var(--ink-soft)');
+        try {
+          const snap = await getDocs(collection(db, 'usuarios'));
+          const refs = snap.docs.filter(d => ['profesor', 'estudiante'].includes(d.data().rol)).map(d => d.ref);
+          for (let i = 0; i < refs.length; i += 400) {
+            const lote = writeBatch(db);
+            refs.slice(i, i + 400).forEach(r => lote.delete(r));
+            await lote.commit();
+          }
+          borrados += refs.length;
+        } catch (err) { fallos.push('usuarios'); }
+      }
       if (fallos.length) msg(`Terminó, pero no se pudo limpiar: ${fallos.join(', ')}. Normalmente es por las reglas de seguridad de Firebase; avísame y las ajustamos.`, '#b45309');
-      else msg(`✅ Listo: la plataforma quedó en blanco (${borrados} registros borrados). Recarga la página para verla limpia.`, '#047857');
+      else msg(`✅ Listo: la plataforma quedó en blanco (${borrados} registros borrados). Recarga la página para verla limpia.` + (quiereUsu ? '<br>⚠️ Falta un paso: entra a Firebase › Authentication › Users y elimina las cuentas de prueba (todas menos la tuya de administrador).' : ''), '#047857');
       confirma.value = '';
     } finally { limpiarBtn.disabled = false; }
   });
+
+  // ----- Usuarios de la plataforma: ver y eliminar (solo Administrador) -----
+  let usuariosCache = [];
+  function pintarUsuarios(){
+    const lista = document.getElementById('usuariosLista');
+    const rol = document.getElementById('usuariosRolSel').value;
+    const q = document.getElementById('usuariosBuscar').value.trim().toLowerCase();
+    const E = escaparHtmlImp;
+    const filas = usuariosCache.filter(u => u.rol === rol && (!q || ((u.nombre || '') + ' ' + (u.email || '')).toLowerCase().includes(q)))
+      .sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es'));
+    if (!filas.length) { lista.innerHTML = '<p style="color:#8493ab; margin:6px 0;">No hay usuarios con ese filtro.</p>'; return; }
+    lista.innerHTML = '<div style="overflow-x:auto;"><table style="width:100%; border-collapse:collapse; font-size:12.5px;"><tr style="background:#f2f6f3; text-align:left;"><th style="padding:7px 8px;">Nombre</th><th style="padding:7px 8px;">Correo</th><th style="padding:7px 8px;">' + (rol === 'profesor' ? 'Código' : (rol === 'estudiante' ? 'Documento' : '')) + '</th><th style="padding:7px 8px;"></th></tr>' +
+      filas.map(u => '<tr style="border-top:1px solid #e8edf3;"><td style="padding:7px 8px;"><strong>' + E(u.nombre || '(sin nombre)') + '</strong></td><td style="padding:7px 8px;">' + E(u.email || '-') + '</td><td style="padding:7px 8px;">' + E(rol === 'profesor' ? (u.codigoProfesor || '-') : (rol === 'estudiante' ? (u.numeroDocumento || '-') : '')) + '</td><td style="padding:7px 8px; text-align:right;">' +
+        (rol === 'administrador' || (identidadActual && u.uid === identidadActual.uid) ? '<span style="color:#8493ab;">No se elimina</span>' : '<button type="button" class="usuario-del-btn" data-uid="' + u.uid + '" style="padding:5px 11px; border:none; border-radius:999px; background:#dc2626; color:#fff; font-size:11.5px; font-weight:700; cursor:pointer;">🗑️ Eliminar</button>') + '</td></tr>').join('') + '</table></div>';
+    lista.querySelectorAll('.usuario-del-btn').forEach(b => b.addEventListener('click', () => eliminarUsuarioPlataforma(b.dataset.uid, b)));
+  }
+  async function cargarUsuarios(){
+    const lista = document.getElementById('usuariosLista');
+    lista.innerHTML = '<p style="color:#8493ab;">Cargando…</p>';
+    try {
+      const snap = await getDocs(collection(db, 'usuarios'));
+      usuariosCache = snap.docs.map(d => ({ uid: d.id, ...d.data() }));
+      pintarUsuarios();
+    } catch (err) { lista.innerHTML = '<p style="color:#b3261e;">No se pudo cargar la lista (' + (err && err.code ? err.code : 'error') + ').</p>'; }
+  }
+  async function borrarPorCampo(coleccion, campo, valor){
+    const snap = await getDocs(query(collection(db, coleccion), where(campo, '==', valor)));
+    for (let i = 0; i < snap.docs.length; i += 400) {
+      const lote = writeBatch(db);
+      snap.docs.slice(i, i + 400).forEach(d => lote.delete(d.ref));
+      await lote.commit();
+    }
+  }
+  async function eliminarUsuarioPlataforma(uid, boton){
+    const u = usuariosCache.find(x => x.uid === uid);
+    if (!u) return;
+    const aviso = u.rol === 'profesor'
+      ? 'Vas a eliminar al profesor «' + (u.nombre || u.email) + '».\n\nSus cursos quedarán «Sin asignar».'
+      : 'Vas a eliminar al estudiante «' + (u.nombre || u.email) + '».\n\nSe borran también sus notas, respuestas y mensajes.';
+    if (!confirm(aviso + '\n\nEsto no se puede deshacer. ¿Continuar?')) return;
+    boton.disabled = true; boton.textContent = 'Eliminando…';
+    try {
+      if (u.rol === 'profesor') {
+        const cs = await getDocs(query(collection(db, 'cursos'), where('profesorUid', '==', uid)));
+        for (const c of cs.docs) await updateDoc(c.ref, { profesorUid: '', profesorNombre: '' });
+      } else {
+        await borrarPorCampo('examenesResultados', 'uid', uid);
+        await borrarPorCampo('actividadesRespuestas', 'uid', uid);
+        await borrarPorCampo('sesiones', 'uid', uid);
+        await borrarPorCampo('mensajes', 'estudianteUid', uid);
+      }
+      await deleteDoc(doc(db, 'usuarios', uid));
+      usuariosCache = usuariosCache.filter(x => x.uid !== uid);
+      pintarUsuarios();
+      alert('Listo. Para que esa persona tampoco pueda volver a entrar, elimina también su cuenta en Firebase › Authentication › Users.');
+    } catch (err) {
+      boton.disabled = false; boton.textContent = '🗑️ Eliminar';
+      alert('No se pudo eliminar (' + (err && err.code ? err.code : 'error') + '). Si dice permission-denied, avísame para ajustar las reglas de Firebase.');
+    }
+  }
+  document.getElementById('usuariosVerBtn').addEventListener('click', cargarUsuarios);
+  document.getElementById('usuariosRolSel').addEventListener('change', pintarUsuarios);
+  document.getElementById('usuariosBuscar').addEventListener('input', pintarUsuarios);
 
   guardarBienvenidaBtn.addEventListener('click', async () => {
     guardarBienvenidaBtn.disabled = true;
@@ -8902,6 +9102,7 @@ CONTENIDO DEL CURSO (aquí empieza):
     }
 
     const rol = snap.data().rol;
+    if (rol !== 'estudiante') { try { localStorage.removeItem('imasevi_curso_pendiente'); } catch (err) {} }
     identidadActual = { uid: uid, nombre: snap.data().nombre || '', rol: roleInfo[rol]?.label || rol, rolCrudo: rol };
     loginView.style.display = 'none';
     panelView.style.display = 'block';
@@ -8930,9 +9131,20 @@ CONTENIDO DEL CURSO (aquí empieza):
       // Si entró usando el enlace de invitación de un curso y todavía no está matriculado
       // en ese curso, se matricula ahora mismo, así es como un estudiante que ya tiene
       // cuenta puede sumar más cursos: simplemente abriendo el enlace del nuevo curso.
-      if (cursoInvitacionId && !cursosIds.includes(cursoInvitacionId)) {
-        cursosIds.push(cursoInvitacionId);
-        try { await updateDoc(doc(db, 'usuarios', uid), { cursosIds: cursosIds }); } catch (err) { /* se sigue con la lista en memoria */ }
+      const cursoParaUnir = cursoInvitacionId || cursoPendienteId;
+      let matriculadoAhora = false;
+      if (cursoParaUnir && !cursosIds.includes(cursoParaUnir)) {
+        let existeCurso = true;
+        try { existeCurso = (await getDoc(doc(db, 'cursos', cursoParaUnir))).exists(); } catch (err) { /* se intenta igual */ }
+        if (existeCurso) {
+          cursosIds.push(cursoParaUnir);
+          matriculadoAhora = true;
+          try { await updateDoc(doc(db, 'usuarios', uid), { cursosIds: cursosIds }); } catch (err) { /* se sigue con la lista en memoria */ }
+        }
+      }
+      try { localStorage.removeItem('imasevi_curso_pendiente'); } catch (err) {}
+      if (matriculadoAhora) {
+        // nada más: el aviso se muestra cuando el curso ya está en pantalla
       } else if (cursosIds.length > 0 && !Array.isArray(datosUsuario.cursosIds)) {
         try { await updateDoc(doc(db, 'usuarios', uid), { cursosIds: cursosIds }); } catch (err) { /* no es grave si falla, se reintenta luego */ }
       }
@@ -8977,8 +9189,9 @@ CONTENIDO DEL CURSO (aquí empieza):
           } else {
             studentCourseSwitcher.style.display = 'none';
           }
-          const primero = infoCursos.find(c => c.id === cursoInvitacionId) || infoCursos[0];
+          const primero = infoCursos.find(c => c.id === cursoParaUnir) || infoCursos[0];
           await mostrarCursoParaEstudiante(uid, primero.id);
+          if (matriculadoAhora && primero.id === cursoParaUnir) mostrarAvisoToast('✅ Quedaste matriculado/a en: ' + primero.nombre);
         }
       }
     } else if (rol === 'profesor') {
