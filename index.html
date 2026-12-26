@@ -912,6 +912,62 @@ div[style*="max-width:640px"][style*="box-shadow"], .ruta-hoja{
 .lec-fig img{ border:1px solid var(--line); background:#fff; }
 .lec-card{ background:linear-gradient(#fff,#fff) padding-box; }
 @media (max-width:600px){ .lec-texto{ font-size:16px; line-height:1.75; } .lec-cifra b{ font-size:28px; } }
+
+/* ===== Diseño v24: portadas, títulos y presentación del curso ===== */
+.est-hero h3, .est-hero h3 *{ color:#fff !important; }
+.est-hero h3{ font-size:26px; line-height:1.2; letter-spacing:-.01em; }
+#contenidoSeccionIntro.lec-intro{ padding:26px 22px !important; text-align:left !important; }
+#contenidoSeccionIntro.lec-intro #contenidoSeccionEtiqueta{ font-size:11.5px !important; letter-spacing:1.4px; font-weight:800; opacity:.92; }
+#contenidoSeccionIntro.lec-intro #contenidoSeccionTitulo{ font-size:28px !important; line-height:1.18; letter-spacing:-.01em; margin-top:6px; }
+.lec-portada{ display:flex; gap:18px; align-items:flex-start; margin:0 0 16px; padding:24px 20px; border-radius:24px; color:#fff; position:relative; overflow:hidden;
+  background:linear-gradient(135deg,#0f2a2a,color-mix(in srgb,var(--acento) 65%,#0f172a)); box-shadow:0 14px 34px color-mix(in srgb,var(--acento) 30%,transparent); animation:lecEntra .5s ease both; }
+.lec-portada::after{ content:''; position:absolute; right:-50px; bottom:-60px; width:190px; height:190px; border-radius:50%; background:rgba(255,255,255,.08); }
+.lec-portada .num{ flex:none; width:64px; height:64px; border-radius:20px; background:#fff; color:var(--acento); font-size:34px; font-weight:900; display:flex; align-items:center; justify-content:center; box-shadow:0 6px 16px rgba(0,0,0,.2); }
+.lec-portada .datos{ min-width:0; position:relative; z-index:1; }
+.lec-portada small{ display:block; font-size:11.5px; font-weight:800; letter-spacing:1.5px; opacity:.85; }
+.lec-portada h2{ margin:4px 0 6px; font-size:26px; line-height:1.18; font-weight:900; color:#fff; }
+.lec-portada p{ margin:0 0 10px; font-size:13.5px; color:#fff; opacity:.9; }
+.lec-portada ul{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+.lec-portada li{ display:flex; gap:10px; align-items:center; font-size:14px; background:rgba(255,255,255,.12); border-radius:10px; padding:6px 10px; }
+.lec-portada li b{ flex:none; width:22px; height:22px; border-radius:50%; background:#fff; color:var(--acento); display:flex; align-items:center; justify-content:center; font-size:12px; }
+.lec-portada-tema{ margin:0 0 14px; padding:12px 16px; border-radius:16px; background:color-mix(in srgb,var(--acento) 12%,#fff); border:1px solid color-mix(in srgb,var(--acento) 35%,#fff); animation:lecEntra .5s ease both; }
+.lec-portada-tema small{ display:block; font-size:11px; font-weight:800; letter-spacing:1.3px; color:var(--acento); }
+.lec-portada-tema b{ font-size:19px; color:#0f1f3d; }
+.lec-texto p.lec-q{ font-size:18px; font-weight:700; color:var(--acento); padding:4px 0 4px 34px; position:relative; }
+.lec-texto p.lec-q::before{ content:'?'; position:absolute; left:0; top:4px; width:24px; height:24px; border-radius:50%; background:var(--acento); color:#fff; font-size:15px; font-weight:900; display:flex; align-items:center; justify-content:center; }
+.lec-term{ color:var(--acento); }
+@media (max-width:600px){ .lec-portada{ flex-direction:column; padding:20px 16px; } .lec-portada h2{ font-size:23px; } #contenidoSeccionIntro.lec-intro #contenidoSeccionTitulo{ font-size:24px !important; } }
+
+/* ===== Panel del administrador ===== */
+.admin-tabs{ flex-wrap:nowrap; overflow-x:auto; }
+.admin-tab-btn{ flex:1 0 auto; white-space:nowrap; }
+.curso-tabs{ border-radius:18px !important; flex-wrap:wrap; }
+.curso-tab-btn{ flex:1 1 auto; text-align:center; }
+.ajuste{ border:1px solid var(--line); border-radius:18px; background:#fff; margin:0 0 16px; overflow:hidden; }
+.ajuste > summary{ cursor:pointer; padding:14px 16px; font-weight:800; font-size:15px; background:#f8fafc; list-style:none; }
+.ajuste > summary::-webkit-details-marker{ display:none; }
+.ajuste > summary::after{ content:'▾'; float:right; color:var(--ink-soft); }
+.ajuste[open] > summary::after{ content:'▴'; }
+.ajuste-cuerpo{ padding:14px 16px 4px; }
+.ajuste-peligro > summary{ background:#fef2f2; color:#991b1b; }
+.ajuste-cuerpo h4{ margin:18px 0 8px; font-size:14px; }
+.ini-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin:6px 0 16px; }
+.ini-stat{ border-radius:16px; padding:14px; color:#fff; background:linear-gradient(135deg,#047857,#0f766e); box-shadow:0 8px 18px rgba(4,120,87,.2); }
+.ini-stat:nth-child(2){ background:linear-gradient(135deg,#2563eb,#1d4ed8); } .ini-stat:nth-child(3){ background:linear-gradient(135deg,#7c3aed,#6d28d9); } .ini-stat:nth-child(4){ background:linear-gradient(135deg,#ea580c,#c2410c); }
+.ini-stat b{ display:block; font-size:30px; line-height:1.1; } .ini-stat span{ font-size:12.5px; opacity:.95; }
+.ini-acciones{ display:flex; gap:8px; flex-wrap:wrap; margin:0 0 16px; }
+.ini-acciones button{ padding:9px 14px; border:1px solid var(--line); border-radius:999px; background:#fff; font-weight:700; font-size:12.5px; cursor:pointer; }
+.ini-curso{ border:1px solid var(--line); border-radius:16px; padding:12px 14px; margin:0 0 10px; background:#fff; }
+.ini-curso h4{ margin:0 0 8px; font-size:15px; }
+.ini-chips{ display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+.ini-chip{ font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px; background:#ecfdf5; color:#047857; }
+.ini-chip.mal{ background:#fef3c7; color:#92400e; }
+.ini-curso button{ padding:7px 14px; border:none; border-radius:999px; background:var(--ink); color:#fff; font-weight:700; font-size:12.5px; cursor:pointer; }
+
+@media (max-width:520px){ .admin-tab-btn{ padding:8px 9px; font-size:12px; } }
+
+/* Foros retirados */
+#foroToggleBtn, #foroPanelEstudiante, .foro-toggle-btn-prof, .foro-panel-prof{ display:none !important; }
 </style>
 </head>
 <body>
@@ -1137,15 +1193,17 @@ div[style*="max-width:640px"][style*="box-shadow"], .ruta-hoja{
 
     <div class="admin-section" id="adminSection" style="display:none;">
       <div class="admin-tabs">
-        <button type="button" class="admin-tab-btn activa" id="adminTabCursos">📚 Cursos</button>
+        <button type="button" class="admin-tab-btn activa" id="adminTabInicio">🏠 Inicio</button>
+        <button type="button" class="admin-tab-btn" id="adminTabCursos">📚 Cursos</button>
         <button type="button" class="admin-tab-btn" id="adminTabDashboard">📊 Dashboard</button>
-        <button type="button" class="admin-tab-btn" id="adminTabPlataforma">🏫 Plataforma</button>
+        <button type="button" class="admin-tab-btn" id="adminTabPlataforma">⚙️ Ajustes</button>
       </div>
 
+      <div id="adminPaneInicio"></div>
       <div id="adminPaneDashboard" style="display:none;"></div>
 
       <div id="adminPanePlataforma" style="display:none;">
-        <h3>🎬 Bienvenida a la plataforma (la ven todos los estudiantes, en todos los cursos)</h3>
+        <details class="ajuste" open><summary>🎬 Bienvenida a la plataforma</summary><div class="ajuste-cuerpo"><p style="margin:0 0 10px; font-size:12.5px; color:var(--ink-soft);">La ven todos los estudiantes, en todos los cursos.</p>
         <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:22px;">
           <label style="font-size:12px; font-weight:600; color:var(--ink-soft);">Mensaje de bienvenida</label>
           <textarea id="bienvenidaMensajeInput" rows="6" style="width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:6px; font-size:13px; font-family:'Inter', sans-serif; resize:vertical;"></textarea>
@@ -1155,7 +1213,10 @@ div[style*="max-width:640px"][style*="box-shadow"], .ruta-hoja{
           <div id="bienvenidaStatus" style="font-size:12px; color:var(--teal); display:none;">Guardado ✓. Ya se aplica a todos los cursos.</div>
         </div>
 
-        <h3>👥 Usuarios de la plataforma</h3>
+        </div></details>
+        <details class="ajuste ajuste-peligro"><summary>🗑️ Zona de borrado y limpieza</summary><div class="ajuste-cuerpo"><p style="margin:0 0 6px; font-size:12.5px; line-height:1.6; color:var(--ink-soft);">Aquí está <strong>todo lo que sirve para eliminar</strong>: cursos, usuarios y la limpieza general. Cada acción te pide confirmar antes de borrar.</p>
+<h4>📚 Eliminar un curso</h4><p style="margin:0 0 8px; font-size:12.5px; color:var(--ink-soft);">Se elimina con todos sus módulos, temas, contenido y preguntas. No se puede deshacer.</p><div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:6px;"><select id="borrarCursoSel" style="padding:8px 10px; border:1px solid var(--line); border-radius:8px; font-size:13px; min-width:220px; flex:1;"></select><button type="button" id="borrarCursoBtn" style="padding:8px 14px; border:none; border-radius:8px; background:#dc2626; color:#fff; font-size:12.5px; font-weight:700; cursor:pointer;">🗑️ Eliminar curso</button></div><div id="borrarCursoEstado" style="display:none; font-size:12.5px; color:var(--ink-soft); margin-bottom:8px;"></div>
+<h4>👥 Eliminar profesores o estudiantes</h4>
         <div style="border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:22px; background:#fff;">
           <p style="margin:0 0 10px; font-size:12.5px; line-height:1.6; color:var(--ink-soft);">Aquí puedes ver a los profesores y estudiantes y eliminar a quien ya no debe estar (por ejemplo, un profesor de prueba). Al eliminar a un profesor, sus cursos quedan «Sin asignar». <strong>Importante:</strong> esto lo quita de las listas de la plataforma; para que además no pueda volver a entrar, bórralo también en Firebase › Authentication › Users.</p>
           <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
@@ -1166,7 +1227,7 @@ div[style*="max-width:640px"][style*="box-shadow"], .ruta-hoja{
           <div id="usuariosLista" style="font-size:13px;"></div>
         </div>
 
-        <h3>🧹 Dejar la plataforma en blanco (borrar datos de prueba)</h3>
+        <h4>🧹 Dejar la plataforma en blanco (para el lanzamiento)</h4>
         <div style="border:1.5px solid #fecaca; background:#fef2f2; border-radius:14px; padding:14px; margin-bottom:22px; font-size:12.5px; line-height:1.6; color:#7f1d1d;">
           <p style="margin:0 0 8px;"><strong>Esto no se puede deshacer.</strong> Se conservan las cuentas de usuarios (Administrador, Profesores y Estudiantes), la bienvenida de la plataforma y el encabezado de impresión.</p>
           <label style="display:flex; gap:8px; align-items:flex-start; margin-bottom:6px;"><input type="checkbox" id="limpiarCursosChk" checked style="margin-top:3px;"> <span><strong>Borrar todos los cursos</strong> con sus módulos, temas, subtemas, contenido, preguntas, respuestas, notas, mensajes, foros y registros de entradas.</span></label>
@@ -1178,9 +1239,10 @@ div[style*="max-width:640px"][style*="box-shadow"], .ruta-hoja{
           </div>
           <div id="limpiarEstado" style="margin-top:8px; display:none; font-size:12.5px;"></div>
         </div>
+        </div></details>
       </div>
 
-      <div id="adminPaneCursos">
+      <div id="adminPaneCursos" style="display:none;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
           <h3 style="margin:0;">Cursos / Asignaturas</h3>
           <button type="button" class="plegar-btn" id="courseNewBtn" style="margin:0;">➕ Nuevo curso</button>
@@ -1226,7 +1288,7 @@ div[style*="max-width:640px"][style*="box-shadow"], .ruta-hoja{
     createUserWithEmailAndPassword, signOut, GoogleAuthProvider, signInWithPopup, sendPasswordResetEmail
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
   import {
-    getFirestore, doc, getDoc, setDoc, serverTimestamp,
+    getFirestore, initializeFirestore, doc, getDoc, setDoc, serverTimestamp,
     collection, addDoc, onSnapshot, query, orderBy, where, updateDoc, deleteDoc, getDocs, increment, writeBatch
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -1325,7 +1387,9 @@ div[style*="max-width:640px"][style*="box-shadow"], .ruta-hoja{
     document.head.appendChild(tag);
   })();
   const auth = getAuth(app);
-  const db = getFirestore(app);
+  // Conexión más resistente: si la red del estudiante bloquea el canal normal (colegios, empresas, antivirus), cambia sola a un canal alternativo
+  let db;
+  try { db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true }); } catch (e) { db = getFirestore(app); }
 
   // --- Textos por rol ---
   const roleInfo = {
@@ -2005,6 +2069,10 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
     adminTabCursos.classList.toggle('activa', cual === 'cursos');
     adminTabDashboard.classList.toggle('activa', cual === 'dashboard');
     adminTabPlataforma.classList.toggle('activa', cual === 'plataforma');
+    adminPaneInicio.style.display = cual === 'inicio' ? 'block' : 'none';
+    adminTabInicio.classList.toggle('activa', cual === 'inicio');
+    if (cual === 'inicio') renderInicioAdmin();
+    if (cual === 'plataforma') llenarBorrarCurso();
   }
   adminTabCursos.addEventListener('click', () => mostrarPaneAdmin('cursos'));
   adminTabPlataforma.addEventListener('click', () => mostrarPaneAdmin('plataforma'));
@@ -2012,6 +2080,83 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
     mostrarPaneAdmin('dashboard');
     Object.keys(DASH_CACHE).forEach(k => delete DASH_CACHE[k]);
     iniciarDashboard(adminPaneDashboard, { cursos: cursosData.map(c => ({ ...c })), esAdmin: true });
+  });
+
+  // ---- Inicio del administrador: resumen y estado de los cursos ----
+  const adminTabInicio = document.getElementById('adminTabInicio');
+  const adminPaneInicio = document.getElementById('adminPaneInicio');
+  async function renderInicioAdmin(){
+    adminPaneInicio.innerHTML = '<p style="color:var(--ink-soft); font-size:13px;">Cargando resumen…</p>';
+    try {
+      const [us, ms, ps] = await Promise.all([getDocs(collection(db, 'usuarios')), getDocs(collection(db, 'modulos')), getDocs(collection(db, 'preguntas'))]);
+      const usuarios = us.docs.map(d => ({ id: d.id, ...d.data() }));
+      const profs = usuarios.filter(u => u.rol === 'profesor').length;
+      const ests = usuarios.filter(u => u.rol === 'estudiante');
+      const matric = ests.reduce((n, u) => n + ((u.cursosIds || []).length), 0);
+      const filas = cursosData.map(c => {
+        const mods = ms.docs.filter(d => d.data().cursoId === c.id).length;
+        const pregs = ps.docs.filter(d => d.data().cursoId === c.id).length;
+        const alum = ests.filter(u => (u.cursosIds || []).includes(c.id)).length;
+        const chips = [
+          c.profesorNombre ? `<span class="ini-chip">👨‍🏫 ${escaparHtmlImp(c.profesorNombre)}</span>` : '<span class="ini-chip mal">⚠️ Sin profesor asignado</span>',
+          mods ? `<span class="ini-chip">📚 ${mods} ${mods === 1 ? 'módulo' : 'módulos'}</span>` : '<span class="ini-chip mal">⚠️ Sin contenido</span>',
+          pregs ? `<span class="ini-chip">🧠 ${pregs} ${pregs === 1 ? 'pregunta' : 'preguntas'}</span>` : '<span class="ini-chip mal">⚠️ Sin preguntas</span>',
+          `<span class="ini-chip">👥 ${alum} ${alum === 1 ? 'estudiante' : 'estudiantes'}</span>`
+        ].join('');
+        return `<div class="ini-curso"><h4>${escaparHtmlImp(c.nombre)}</h4><div class="ini-chips">${chips}</div><button type="button" data-abrir-curso="${c.id}">Abrir este curso →</button></div>`;
+      }).join('') || '<p style="color:var(--ink-soft); font-size:13px;">Todavía no hay cursos. Pulsa «➕ Crear un curso» para empezar.</p>';
+      adminPaneInicio.innerHTML = `
+        <h3 style="margin:6px 0 4px;">Resumen de la plataforma</h3>
+        <div class="ini-grid">
+          <div class="ini-stat"><b>${cursosData.length}</b><span>Cursos</span></div>
+          <div class="ini-stat"><b>${profs}</b><span>Profesores</span></div>
+          <div class="ini-stat"><b>${ests.length}</b><span>Estudiantes</span></div>
+          <div class="ini-stat"><b>${matric}</b><span>Matrículas</span></div>
+        </div>
+        <div class="ini-acciones">
+          <button type="button" id="iniNuevoCurso">➕ Crear un curso</button>
+          <button type="button" id="iniDash">📊 Ver el Dashboard</button>
+          <button type="button" id="iniAjustes">⚙️ Ajustes y borrado</button>
+        </div>
+        <h3 style="margin:6px 0 8px;">Estado de tus cursos</h3>${filas}`;
+      adminPaneInicio.querySelectorAll('[data-abrir-curso]').forEach(b => b.addEventListener('click', () => {
+        courseSelectorDropdown.value = b.dataset.abrirCurso;
+        courseSelectorDropdown.dispatchEvent(new Event('change'));
+        mostrarPaneAdmin('cursos');
+      }));
+      document.getElementById('iniNuevoCurso').addEventListener('click', () => { mostrarPaneAdmin('cursos'); if (courseForm.style.display === 'none') courseNewBtn.click(); });
+      document.getElementById('iniDash').addEventListener('click', () => adminTabDashboard.click());
+      document.getElementById('iniAjustes').addEventListener('click', () => adminTabPlataforma.click());
+    } catch (err) {
+      adminPaneInicio.innerHTML = '<p style="color:var(--danger); font-size:13px;">No se pudo cargar el resumen. Revisa tu conexión e intenta de nuevo.</p>';
+    }
+  }
+  adminTabInicio.addEventListener('click', () => mostrarPaneAdmin('inicio'));
+  setTimeout(() => { if (adminPaneInicio.style.display !== 'none') renderInicioAdmin(); }, 1500);
+
+  // ---- Eliminar un curso desde Ajustes (usa el mismo borrado completo de siempre) ----
+  const borrarCursoSel = document.getElementById('borrarCursoSel');
+  const borrarCursoBtn = document.getElementById('borrarCursoBtn');
+  const borrarCursoEstado = document.getElementById('borrarCursoEstado');
+  function llenarBorrarCurso(){
+    borrarCursoSel.innerHTML = '<option value="">Elige el curso que quieres eliminar</option>' + cursosData.map(c => `<option value="${c.id}">${escaparHtmlImp(c.nombre)}</option>`).join('');
+  }
+  borrarCursoBtn.addEventListener('click', () => {
+    const id = borrarCursoSel.value;
+    if (!id) { alert('Primero elige el curso que quieres eliminar.'); return; }
+    courseSelectorDropdown.value = id;
+    courseSelectorDropdown.dispatchEvent(new Event('change'));
+    const b = document.querySelector(`.delete-curso-btn[data-curso-id="${id}"]`);
+    if (!b) { alert('No se pudo preparar el borrado. Intenta de nuevo.'); return; }
+    borrarCursoEstado.style.display = 'block';
+    borrarCursoEstado.textContent = 'Confirma en la ventana que se abrió. Si cancelas, no se borra nada.';
+    b.click();
+    let n = 0;
+    const t = setInterval(() => {
+      n++;
+      if (!cursosData.some(c => c.id === id)) { clearInterval(t); borrarCursoEstado.textContent = '✅ Curso eliminado.'; llenarBorrarCurso(); }
+      else if (n > 80) { clearInterval(t); borrarCursoEstado.style.display = 'none'; }
+    }, 750);
   });
 
   // El formulario de "Nuevo curso" solo aparece cuando se va a crear un curso.
@@ -2100,7 +2245,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
           <button type="button" class="preview-curso-btn" data-curso-id="${curso.id}" title="Ver el curso como lo ve el estudiante" style="background:var(--ink); border:none; border-radius:8px; color:#fff; font-size:12px; font-weight:700; padding:7px 12px; cursor:pointer; white-space:nowrap;">👁️ Ver como estudiante</button>
-          <button type="button" class="delete-curso-btn" data-curso-id="${curso.id}" data-curso-nombre="${String(curso.nombre).replace(/"/g, '&quot;')}" title="Eliminar curso" style="background:none; border:1px solid var(--line); border-radius:8px; color:var(--danger); font-size:12px; padding:6px 10px; cursor:pointer; white-space:nowrap;">🗑️ Eliminar</button>
+          <button type="button" class="delete-curso-btn" data-curso-id="${curso.id}" data-curso-nombre="${String(curso.nombre).replace(/"/g, '&quot;')}" title="Eliminar curso" style="display:none; background:none; border:1px solid var(--line); border-radius:8px; color:var(--danger); font-size:12px; padding:6px 10px; cursor:pointer; white-space:nowrap;">🗑️ Eliminar</button>
           </div>
         </div>
         <div style="font-size:11.5px; color:#8493ab;">Sigue las pestañas en orden. Solo se muestra una a la vez.</div>
@@ -3525,7 +3670,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
     let lista = null;
     const cerrar = () => { if (lista) { out.push(`<${lista.t}>${lista.items.map(i => `<li>${textoBloqueAHtml(i)}</li>`).join('')}</${lista.t}>`); lista = null; } };
     lineas.forEach(l => {
-      const mu = l.match(/^[•\-*·]\s+(.*)$/), mo = l.match(/^\d+[.)]\s+(.*)$/);
+      const mu = l.match(/^(?:[•\-–*·▪●○◦]|[a-z]\))\s+(.*)$/), mo = l.match(/^\d+[.)]\s+(.*)$/);
       const t = mu ? 'ul' : (mo ? 'ol' : null);
       if (t) { if (!lista || lista.t !== t) { cerrar(); lista = { t, items: [] }; } lista.items.push((mu || mo)[1]); }
       else { cerrar(); out.push(`<p>${textoBloqueAHtml(l)}</p>`); }
@@ -3535,11 +3680,13 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
   }
 
   // Convierte el texto de una pantalla en tarjetas, listas, recuadros, cifras, citas y pasos
+  const RE_VINETA = /^(?:[•\-–*·▪●○◦]|[a-z]\))\s+/;
   function renderTextoLeccion(texto, esPrimero){
     const parrafos = String(texto).split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
     let primeroUsado = false;
     const inline = (t) => textoBloqueAHtml(t);
-    return parrafos.map(p => {
+    return parrafos.map((p, idx) => {
+      const esUlt = idx === parrafos.length - 1;
       const mi = p.match(/^\[\[IMG:(\S+)\]\]$/);
       if (mi) return `<figure class="lec-fig"><img class="lec-img" src="${escaparHtmlImp(mi[1])}" alt="Imagen de la lección"><small>🔍 Toca la imagen para verla en grande · <button type="button" class="lec-recargar">¿No se ve? Recargar</button></small></figure>`;
       const lineas = p.split('\n').map(l => l.trim()).filter(Boolean);
@@ -3560,9 +3707,25 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
           return `<div class="lec-callout" style="--c:${color}"><div class="ico">${ico}</div><div class="cuerpo"><div class="tit">${tit}</div><div class="txt">${cuerpoRecuadro(m[2])}</div></div></div>`;
         }
       }
-      if (lineas.every(l => /^[•\-*·]\s+/.test(l))) return '<ul>' + lineas.map(l => `<li>${inline(l.replace(/^[•\-*·]\s+/, ''))}</li>`).join('') + '</ul>';
+      if (lineas.every(l => RE_VINETA.test(l))) return '<ul>' + lineas.map(l => `<li>${inline(l.replace(RE_VINETA, ''))}</li>`).join('') + '</ul>';
       if (lineas.length > 1 && lineas.every(l => /^\d+[.)]\s+/.test(l))) return '<ol>' + lineas.map(l => `<li>${inline(l.replace(/^\d+[.)]\s+/, ''))}</li>`).join('') + '</ol>';
       if (lineas.length > 1 && lineas.every(l => l.includes(' | '))) return '<div class="lec-tabla-wrap"><table class="lec-tabla">' + lineas.map(l => '<tr>' + l.split(' | ').map(c => `<td>${inline(c)}</td>`).join('') + '</tr>').join('') + '</table></div>';
+      // ---- Formato automático para textos sin plantilla ----
+      if (lineas.length === 1) {
+        const l = lineas[0].replace(/\*\*/g, '');
+        const pal = l.split(/\s+/).length;
+        if (!esUlt && l.length <= 80 && pal <= 12 && /\p{L}/u.test(l) && !/[.,;:!?…)]$/.test(l) && !/^\d+[.)]?$/.test(l)) {
+          const t = (l === l.toUpperCase() && l.length > 3) ? l.charAt(0) + l.slice(1).toLowerCase() : l;
+          return `<h4 class="lec-sub">${escaparHtmlImp(t)}</h4>`;
+        }
+        if (!esUlt && l.length <= 170 && /\?$/.test(l)) return `<p class="lec-q">${inline(lineas[0])}</p>`;
+      }
+      if (lineas.length >= 3 && lineas.every(l => l.length <= 90 && !/[.!?]$/.test(l) && !/^\d+[.)]\s/.test(l))) return '<ul>' + lineas.map(l => `<li>${inline(l)}</li>`).join('') + '</ul>';
+      const mt = lineas[0].match(/^(\p{Lu}[\p{L}\p{N} \-]{2,34}):\s+(\S.*)$/u);
+      if (mt && mt[1].split(/\s+/).length <= 4 && !/^(Fuente|Nota|Ver|Ej)\b/i.test(mt[1])) {
+        const resto = [mt[2]].concat(lineas.slice(1));
+        return `<p><strong class="lec-term">${escaparHtmlImp(mt[1])}:</strong> ${resto.map(inline).join('<br>')}</p>`;
+      }
       if (lineas.length === 1 && /^\*\*[^*]+\*\*:?$/.test(lineas[0]) && lineas[0].length < 90) return `<h4 class="lec-sub">${escaparHtmlImp(lineas[0].replace(/\*\*/g, '').replace(/:$/, ''))}</h4>`;
       const lead = esPrimero && !primeroUsado && p.length < 420;
       primeroUsado = true;
@@ -3632,13 +3795,27 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
     const posModulo = Math.max(0, nombresModulo.indexOf(item.moduloNombre));
     document.documentElement.style.setProperty('--acento', LEC_PALETA[posModulo % LEC_PALETA.length]);
     contenidoSeccionIntro.classList.add('lec-intro');
-    if (esInicioDeSubtema) contenidoSeccionEtiqueta.textContent = `${LEC_ICONOS[posModulo % LEC_ICONOS.length]}  ${item.moduloNombre} · ${item.temaNombre}`;
+    const _delMod = contenidoFlat.filter(x => x.moduloNombre === item.moduloNombre);
+    const _temasMod = Array.from(new Set(_delMod.map(x => x.temaNombre)));
+    const _numTema = _temasMod.indexOf(item.temaNombre) + 1;
+    const _subsTema = Array.from(new Set(_delMod.filter(x => x.temaNombre === item.temaNombre).map(x => x.subtemaNombre)));
+    const _numSub = _subsTema.indexOf(item.subtemaNombre) + 1;
+    if (esInicioDeSubtema) contenidoSeccionEtiqueta.textContent = `${LEC_ICONOS[posModulo % LEC_ICONOS.length]}  MÓDULO ${posModulo + 1} · TEMA ${_numTema} · LECCIÓN ${_numSub} DE ${_subsTema.length}`;
     const mismoSub = (x) => x.moduloNombre === item.moduloNombre && x.temaNombre === item.temaNombre && x.subtemaNombre === item.subtemaNombre;
     const pantallasSub = contenidoFlat.filter(mismoSub);
     const posEnSub = contenidoFlat.slice(0, contenidoIndex + 1).filter(mismoSub).length;
     const metaHtml = `<div class="lec-meta"><span>Pantalla ${posEnSub} de ${pantallasSub.length}</span><span class="lec-dots">${pantallasSub.map((_, k) => `<i class="${k + 1 === posEnSub ? 'on' : (k + 1 < posEnSub ? 'hecho' : '')}"></i>`).join('')}</span></div>`;
     contenidoBody.classList.remove('lec-mode');
     contenidoSiguienteBtn.classList.remove('pulso');
+    const _esIniMod = !itemAnterior || itemAnterior.moduloNombre !== item.moduloNombre;
+    const _esIniTema = _esIniMod || itemAnterior.temaNombre !== item.temaNombre;
+    let portadaHtml = '';
+    if (esInicioDeSubtema && _esIniMod) {
+      const nl = new Set(_delMod.map(x => x.temaNombre + '|' + x.subtemaNombre)).size;
+      portadaHtml = `<div class="lec-portada"><div class="num">${posModulo + 1}</div><div class="datos"><small>MÓDULO ${posModulo + 1} DE ${nombresModulo.length}</small><h2>${escaparHtmlImp(item.moduloNombre)}</h2><p>${_temasMod.length} ${_temasMod.length === 1 ? 'tema' : 'temas'} · ${nl} ${nl === 1 ? 'lección' : 'lecciones'}</p><ul>${_temasMod.map((t, k) => `<li><b>${k + 1}</b>${escaparHtmlImp(t)}</li>`).join('')}</ul></div></div>`;
+    } else if (esInicioDeSubtema && _esIniTema) {
+      portadaHtml = `<div class="lec-portada-tema"><small>TEMA ${_numTema} DE ${_temasMod.length}</small><b>${escaparHtmlImp(item.temaNombre)}</b></div>`;
+    }
     if (esInicioDeSubtema && contenidoIndex > 0) mostrarAvisoToast('🎉 ¡Subtema completado! Sigue así.');
 
     if (item.bloque.tipo === 'video') {
@@ -3647,7 +3824,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
       contenidoSeccionIntro.style.display = esInicioDeSubtema ? 'block' : 'none';
       contenidoBreadcrumb.style.display = 'flex';
       contenidoBody.classList.add('lec-mode');
-      contenidoBody.innerHTML = `<div class="lec-card">${metaHtml}<figure class="lec-fig"><img class="lec-img" src="${escaparHtmlImp(item.bloque.contenido)}" alt="Imagen de la lección"><small>🔍 Toca la imagen para verla en grande · <button type="button" class="lec-recargar">¿No se ve? Recargar</button></small></figure></div>`;
+      contenidoBody.innerHTML = `${portadaHtml}<div class="lec-card">${metaHtml}<figure class="lec-fig"><img class="lec-img" src="${escaparHtmlImp(item.bloque.contenido)}" alt="Imagen de la lección"><small>🔍 Toca la imagen para verla en grande · <button type="button" class="lec-recargar">¿No se ve? Recargar</button></small></figure></div>`;
       contenidoSiguienteBtn.style.display = 'inline-block';
       contenidoSiguienteBtn.textContent = contenidoIndex === contenidoFlat.length - 1 ? 'Finalizar ✓' : 'Siguiente →';
     } else {
@@ -3656,7 +3833,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
       contenidoBreadcrumb.style.display = 'flex';
       contenidoBody.classList.add('lec-mode');
       const esPrimero = posEnSub === 1 || !contenidoFlat.slice(0, contenidoIndex).some(x => mismoSub(x) && x.bloque.tipo === 'texto');
-      contenidoBody.innerHTML = `<div class="lec-card">${metaHtml}<div class="lec-texto">${renderTextoLeccion(item.bloque.contenido, esPrimero)}</div></div>`;
+      contenidoBody.innerHTML = `${portadaHtml}<div class="lec-card">${metaHtml}<div class="lec-texto">${renderTextoLeccion(item.bloque.contenido, esPrimero)}</div></div>`;
       contenidoSiguienteBtn.style.display = 'inline-block';
       contenidoSiguienteBtn.textContent = contenidoIndex === contenidoFlat.length - 1 ? 'Finalizar ✓' : 'Siguiente →';
     }
@@ -3699,7 +3876,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
           <div id="yt-player-holder" style="position:absolute; top:0; left:0; width:100%; height:100%;"></div>
         </div>
         <div id="vid-sonido-zona"></div>
-        <p class="vid-aviso" id="vid-aviso">▶️ Mira el video. Cuando termines, pulsa el botón <strong>${textoContinuar.replace(' →', '').replace(' ✓', '')}</strong> de abajo.</p>
+        <p class="vid-aviso" id="vid-aviso">▶️ Mira el video. Cuando termines, pulsa el botón <strong>${textoContinuar.replace(' →', '').replace(' ✓', '')}</strong> de abajo.<br><small style="opacity:.85;">¿El video no carga? <a href="https://www.youtube.com/watch?v=${youtubeId}" target="_blank" rel="noopener" style="font-weight:700;">Ábrelo en YouTube</a> y luego vuelve aquí a pulsar «${textoContinuar.replace(' →', '').replace(' ✓', '')}».</small></p>
       `;
       crearReproductorYoutube(youtubeId, textoContinuar, esShort);
     } else if (driveEmbed) {
@@ -4804,6 +4981,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
         </form>
       `;
 
+      let fallosEnvio = 0;
       caja.querySelector('.actividad-respuesta-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const respuestasCajas = Array.from(caja.querySelectorAll('.ref-ta')).map(t => t.value.trim());
@@ -4822,16 +5000,25 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
         const enviarBtn = caja.querySelector('.actividad-enviar-btn');
         enviarBtn.disabled = true;
         try {
-          await setDoc(doc(db, 'actividadesRespuestas', respuestaId), {
+          const datosResp = {
             uid: identidadActual.uid,
             estudianteNombre: identidadActual.nombre || '',
-            nivel, nivelId, cursoId, respuestaTexto, enlaceDocumento,
+            nivel: nivel || '', nivelId: nivelId || '', cursoId: cursoId || '', respuestaTexto, enlaceDocumento,
             enviado: serverTimestamp()
-          });
+          };
+          try { await setDoc(doc(db, 'actividadesRespuestas', respuestaId), datosResp); }
+          catch (e1) { await new Promise(r => setTimeout(r, 1500)); await setDoc(doc(db, 'actividadesRespuestas', respuestaId), datosResp); }
           document.body.removeChild(overlay);
           resolve();
         } catch (err) {
-          alert('No se pudo enviar tu respuesta. Intenta de nuevo.');
+          console.error('Fallo al enviar respuesta', err);
+          fallosEnvio++;
+          if (fallosEnvio >= 2 && confirm('Tu conexión no permite enviar la respuesta ahora.\n\n¿Quieres continuar con el curso sin enviarla? Podrás volver a esta pregunta después.')) {
+            document.body.removeChild(overlay);
+            resolve();
+            return;
+          }
+          alert('No se pudo enviar tu respuesta. Revisa tu conexión a internet y pulsa de nuevo «Enviar». Lo que escribiste sigue ahí, no se ha perdido.');
           enviarBtn.disabled = false;
         }
       });
