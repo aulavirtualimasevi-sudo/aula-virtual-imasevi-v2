@@ -2137,6 +2137,42 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
   adminTabInicio.addEventListener('click', () => mostrarPaneAdmin('inicio'));
   setTimeout(() => { if (adminPaneInicio.style.display !== 'none') renderInicioAdmin(); }, 1500);
 
+  // ---- Eliminar un curso completo (módulos, temas, subtemas, contenido, preguntas y respuestas) ----
+  async function borrarCursoYTodo(cursoId, avisar){
+    const refs = new Map();
+    const poner = (r) => refs.set(r.path || r, r);
+    const juntar = (snap) => snap.docs.forEach(d => poner(d.ref));
+    const q = (col, campo, valor) => getDocs(query(collection(db, col), where(campo, '==', valor)));
+    avisar('Buscando lo que hay que borrar…');
+    const [modulosSnap, temasSnap, subtemasSnap] = await Promise.all([q('modulos', 'cursoId', cursoId), q('temas', 'cursoId', cursoId), q('subtemas', 'cursoId', cursoId)]);
+    const idsModulos = modulosSnap.docs.map(d => d.id);
+    const idsTemas = new Set(temasSnap.docs.map(d => d.id));
+    const idsSubtemas = new Set(subtemasSnap.docs.map(d => d.id));
+    // por si algún tema o subtema antiguo no trae el campo cursoId, también se busca por su padre
+    (await Promise.all(idsModulos.map(mid => q('temas', 'moduloId', mid)))).forEach(s => s.docs.forEach(d => { idsTemas.add(d.id); poner(d.ref); }));
+    (await Promise.all(Array.from(idsTemas).map(tid => q('subtemas', 'temaId', tid)))).forEach(s => s.docs.forEach(d => { idsSubtemas.add(d.id); poner(d.ref); }));
+    juntar(modulosSnap); juntar(temasSnap); juntar(subtemasSnap);
+    avisar('Buscando el contenido del curso…');
+    const consultas = [];
+    [['moduloId', idsModulos], ['temaId', Array.from(idsTemas)], ['subtemaId', Array.from(idsSubtemas)]].forEach(([campo, ids]) => ids.forEach(id => consultas.push(q('bloques', campo, id))));
+    for (let i = 0; i < consultas.length; i += 60) (await Promise.all(consultas.slice(i, i + 60))).forEach(juntar);
+    idsTemas.forEach(id => poner(doc(db, 'actividades', `tema_${id}`)));
+    idsSubtemas.forEach(id => poner(doc(db, 'actividades', `subtema_${id}`)));
+    for (const col of ['preguntas', 'actividadesRespuestas', 'examenesResultados', 'mensajes']) {
+      try { juntar(await q(col, 'cursoId', cursoId)); } catch (e) { /* si no se puede leer, el curso se borra igual */ }
+    }
+    poner(doc(db, 'cursos', cursoId));
+    const lista = Array.from(refs.values());
+    for (let i = 0; i < lista.length; i += 300) {
+      const lote = writeBatch(db);
+      lista.slice(i, i + 300).forEach(r => lote.delete(r));
+      await lote.commit();
+      avisar(`Eliminando… ${Math.min(i + 300, lista.length)} de ${lista.length}`);
+    }
+    modulosListenersActivos.delete(cursoId);
+    cursosExpandido.delete(cursoId);
+  }
+
   // ---- Eliminar un curso desde Ajustes (usa el mismo borrado completo de siempre) ----
   const borrarCursoSel = document.getElementById('borrarCursoSel');
   const borrarCursoBtn = document.getElementById('borrarCursoBtn');
@@ -2144,22 +2180,24 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
   function llenarBorrarCurso(){
     borrarCursoSel.innerHTML = '<option value="">Elige el curso que quieres eliminar</option>' + cursosData.map(c => `<option value="${c.id}">${escaparHtmlImp(c.nombre)}</option>`).join('');
   }
-  borrarCursoBtn.addEventListener('click', () => {
+  borrarCursoBtn.addEventListener('click', async () => {
     const id = borrarCursoSel.value;
     if (!id) { alert('Primero elige el curso que quieres eliminar.'); return; }
-    courseSelectorDropdown.value = id;
-    courseSelectorDropdown.dispatchEvent(new Event('change'));
-    const b = document.querySelector(`.delete-curso-btn[data-curso-id="${id}"]`);
-    if (!b) { alert('No se pudo preparar el borrado. Intenta de nuevo.'); return; }
+    const nombre = (cursosData.find(c => c.id === id) || {}).nombre || 'este curso';
+    if (!confirm(`¿Seguro que quieres eliminar el curso "${nombre}"?\n\nSe borrarán sus módulos, temas, contenido y preguntas. Esta acción no se puede deshacer.`)) return;
+    borrarCursoBtn.disabled = true;
     borrarCursoEstado.style.display = 'block';
-    borrarCursoEstado.textContent = 'Confirma en la ventana que se abrió. Si cancelas, no se borra nada.';
-    b.click();
-    let n = 0;
-    const t = setInterval(() => {
-      n++;
-      if (!cursosData.some(c => c.id === id)) { clearInterval(t); borrarCursoEstado.textContent = '✅ Curso eliminado.'; llenarBorrarCurso(); }
-      else if (n > 80) { clearInterval(t); borrarCursoEstado.style.display = 'none'; }
-    }, 750);
+    borrarCursoEstado.style.color = 'var(--ink-soft)';
+    try {
+      await borrarCursoYTodo(id, (t) => { borrarCursoEstado.textContent = '⏳ ' + t; });
+      borrarCursoEstado.textContent = '✅ Curso eliminado. Ya puedes subirlo de nuevo.';
+      cursosData = cursosData.filter(c => c.id !== id);
+      llenarBorrarCurso();
+    } catch (err) {
+      borrarCursoEstado.style.color = 'var(--danger)';
+      borrarCursoEstado.textContent = 'No se pudo eliminar el curso (' + ((err && (err.code || err.message)) || 'error desconocido') + '). Revisa tu conexión e intenta de nuevo.';
+    }
+    borrarCursoBtn.disabled = false;
   });
 
   // El formulario de "Nuevo curso" solo aparece cuando se va a crear un curso.
@@ -2363,41 +2401,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
         btn.disabled = true;
         btn.textContent = 'Eliminando…';
         try {
-          // Se juntan todos los registros que pertenecen al curso y se borran por lotes (rápido y completo)
-          const refs = [];
-          const juntar = (snap) => snap.docs.forEach(d => refs.push(d.ref));
-          const modulosSnap = await getDocs(query(collection(db, 'modulos'), where('cursoId', '==', cursoId)));
-          const temasSnap = await getDocs(query(collection(db, 'temas'), where('cursoId', '==', cursoId)));
-          const subtemasSnap = await getDocs(query(collection(db, 'subtemas'), where('cursoId', '==', cursoId)));
-          const idsModulos = modulosSnap.docs.map(d => d.id);
-          // por si algún tema o subtema antiguo no trae el campo cursoId, también se busca por su padre
-          const idsTemas = new Set(temasSnap.docs.map(d => d.id));
-          const idsSubtemas = new Set(subtemasSnap.docs.map(d => d.id));
-          for (const mid of idsModulos) {
-            const ts = await getDocs(query(collection(db, 'temas'), where('moduloId', '==', mid)));
-            ts.docs.forEach(d => { if (!idsTemas.has(d.id)) { idsTemas.add(d.id); refs.push(d.ref); } });
-          }
-          for (const tid of Array.from(idsTemas)) {
-            const ss = await getDocs(query(collection(db, 'subtemas'), where('temaId', '==', tid)));
-            ss.docs.forEach(d => { if (!idsSubtemas.has(d.id)) { idsSubtemas.add(d.id); refs.push(d.ref); } });
-          }
-          juntar(modulosSnap); juntar(temasSnap); juntar(subtemasSnap);
-          // contenido (bloques) de módulos, temas y subtemas
-          for (const [campo, ids] of [['moduloId', idsModulos], ['temaId', Array.from(idsTemas)], ['subtemaId', Array.from(idsSubtemas)]]) {
-            for (const id of ids) juntar(await getDocs(query(collection(db, 'bloques'), where(campo, '==', id))));
-          }
-          idsTemas.forEach(id => refs.push(doc(db, 'actividades', `tema_${id}`)));
-          idsSubtemas.forEach(id => refs.push(doc(db, 'actividades', `subtema_${id}`)));
-          for (const col of ['preguntas', 'actividadesRespuestas', 'examenesResultados', 'mensajesForo', 'mensajes']) {
-            try { juntar(await getDocs(query(collection(db, col), where('cursoId', '==', cursoId)))); } catch (e) { /* si no se puede leer, el curso se borra igual */ }
-          }
-          refs.push(doc(db, 'cursos', cursoId));
-          for (let i = 0; i < refs.length; i += 400) {
-            const lote = writeBatch(db);
-            refs.slice(i, i + 400).forEach(r => lote.delete(r));
-            btn.textContent = `Eliminando… ${Math.min(i + 400, refs.length)}/${refs.length}`;
-            await lote.commit();
-          }
+          await borrarCursoYTodo(cursoId, (t) => { btn.textContent = t; });
           modulosListenersActivos.delete(cursoId);
           cursosExpandido.delete(cursoId);
         } catch (err) {
