@@ -3667,6 +3667,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
     'caso practico': ['🧩', '#3b82f6', 'Caso práctico'], 'caso': ['🧩', '#3b82f6', 'Caso práctico'],
     'paso a paso': ['🪜', '#10b981', 'Paso a paso'], 'piensa': ['🤔', '#ec4899', 'Para pensar'],
     'mito': ['❌', '#ef4444', 'Mito'], 'realidad': ['✅', '#10b981', 'Realidad'],
+    'historia': ['📖', '#0ea5a4', 'La historia'], 'decide': ['🚦', '#f97316', '¿Qué harías?'], 'respuesta': ['✅', '#10b981', 'Respuesta explicada'],
     'advertencia': ['⛔', '#ef4444', 'Advertencia'], 'truco': ['⚡', '#f59e0b', 'Truco'], 'sabias que': ['✨', '#ec4899', '¿Sabías que?']
   };
 
@@ -3802,12 +3803,19 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
     const posModulo = Math.max(0, nombresModulo.indexOf(item.moduloNombre));
     document.documentElement.style.setProperty('--acento', LEC_PALETA[posModulo % LEC_PALETA.length]);
     contenidoSeccionIntro.classList.add('lec-intro');
+    const _mNum = /^\s*m(?:[oó]dulo)?\s*(\d+)\s*[.:\-–]\s*(.+)$/i.exec(item.moduloNombre || '');
+    const numMod = _mNum ? _mNum[1] : String(posModulo + 1);
+    const nomMod = _mNum ? _mNum[2] : item.moduloNombre;
+    const hayNum = nombresModulo.some(n => /^\s*m(?:[oó]dulo)?\s*\d+\s*[.:\-–]/i.test(n || ''));
+    const etqMod = _mNum ? `MÓDULO ${numMod}` : (hayNum ? ((String(item.moduloNombre || '').match(/^\s*([\p{L}]+)/u) || [, 'MÓDULO'])[1]).toUpperCase() : `MÓDULO ${numMod}`);
+    const numVis = _mNum ? numMod : (hayNum ? '★' : numMod);
+    const deMod = (_mNum || hayNum) ? '' : ` DE ${nombresModulo.length}`;
     const _delMod = contenidoFlat.filter(x => x.moduloNombre === item.moduloNombre);
     const _temasMod = Array.from(new Set(_delMod.filter(x => x.temaNombre !== 'Introducción').map(x => x.temaNombre)));
     const _numTema = _temasMod.indexOf(item.temaNombre) + 1;
     const _subsTema = Array.from(new Set(_delMod.filter(x => x.temaNombre === item.temaNombre && !/^Introducción/.test(x.subtemaNombre)).map(x => x.subtemaNombre)));
     const _numSub = _subsTema.indexOf(item.subtemaNombre) + 1;
-    if (esInicioDeSubtema) contenidoSeccionEtiqueta.textContent = (item.temaNombre === 'Introducción' ? `${LEC_ICONOS[posModulo % LEC_ICONOS.length]}  MÓDULO ${posModulo + 1} · PRESENTACIÓN` : (/^Introducción/.test(item.subtemaNombre) ? `${LEC_ICONOS[posModulo % LEC_ICONOS.length]}  MÓDULO ${posModulo + 1} · TEMA ${_numTema} · PRESENTACIÓN` : `${LEC_ICONOS[posModulo % LEC_ICONOS.length]}  MÓDULO ${posModulo + 1} · TEMA ${_numTema} · LECCIÓN ${_numSub} DE ${_subsTema.length}`));
+    if (esInicioDeSubtema) contenidoSeccionEtiqueta.textContent = (item.temaNombre === 'Introducción' ? `${LEC_ICONOS[posModulo % LEC_ICONOS.length]}  ${etqMod} · PRESENTACIÓN` : (/^Introducción/.test(item.subtemaNombre) ? `${LEC_ICONOS[posModulo % LEC_ICONOS.length]}  ${etqMod} · TEMA ${_numTema} · PRESENTACIÓN` : `${LEC_ICONOS[posModulo % LEC_ICONOS.length]}  ${etqMod} · TEMA ${_numTema} · LECCIÓN ${_numSub} DE ${_subsTema.length}`));
     const mismoSub = (x) => x.moduloNombre === item.moduloNombre && x.temaNombre === item.temaNombre && x.subtemaNombre === item.subtemaNombre;
     const pantallasSub = contenidoFlat.filter(mismoSub);
     const posEnSub = contenidoFlat.slice(0, contenidoIndex + 1).filter(mismoSub).length;
@@ -3819,7 +3827,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
     let portadaHtml = '';
     if (esInicioDeSubtema && _esIniMod) {
       const nl = new Set(_delMod.filter(x => x.temaNombre !== 'Introducción' && !/^Introducción/.test(x.subtemaNombre)).map(x => x.temaNombre + '|' + x.subtemaNombre)).size;
-      portadaHtml = `<div class="lec-portada"><div class="num">${posModulo + 1}</div><div class="datos"><small>MÓDULO ${posModulo + 1} DE ${nombresModulo.length}</small><h2>${escaparHtmlImp(item.moduloNombre)}</h2><p>${_temasMod.length} ${_temasMod.length === 1 ? 'tema' : 'temas'} · ${nl} ${nl === 1 ? 'lección' : 'lecciones'}</p><ul>${_temasMod.map((t, k) => `<li><b>${k + 1}</b>${escaparHtmlImp(t)}</li>`).join('')}</ul></div></div>`;
+      portadaHtml = `<div class="lec-portada"><div class="num">${numVis}</div><div class="datos"><small>${etqMod}${deMod}</small><h2>${escaparHtmlImp(nomMod)}</h2><p>${_temasMod.length} ${_temasMod.length === 1 ? 'tema' : 'temas'} · ${nl} ${nl === 1 ? 'lección' : 'lecciones'}</p><ul>${_temasMod.map((t, k) => `<li><b>${k + 1}</b>${escaparHtmlImp(t)}</li>`).join('')}</ul></div></div>`;
     } else if (esInicioDeSubtema && _esIniTema && item.temaNombre !== 'Introducción') {
       portadaHtml = `<div class="lec-portada-tema"><small>TEMA ${_numTema} DE ${_temasMod.length}</small><b>${escaparHtmlImp(item.temaNombre)}</b></div>`;
     }
@@ -5350,7 +5358,7 @@ RESPUESTA: B
 PREGUNTA: El cinturón de seguridad debe usarse solo en carretera.
 RESPUESTA: Falso
 
-PREGUNTA: Otra pregunta de selección múltiple (siempre con 4 opciones A, B, C y D).
+PREGUNTA: Otra pregunta de selección múltiple (con 3 o 4 opciones: A, B, C y, si quieres, D).
 A) Primera opción
 B) Segunda opción
 C) Tercera opción
@@ -5382,9 +5390,9 @@ RESPUESTA: C
       if (['falso', 'f', 'false'].includes(v)) return { pregunta: { tipo: 'vf', enunciado, respuestaCorrecta: false } };
       return { error: 'sin opciones A) B) C) D), la RESPUESTA debe ser Verdadero o Falso' };
     }
-    if (opciones.length !== 4 || opciones.some(o => !o)) return { error: 'necesita exactamente 4 opciones: A) B) C) D)' };
+    if (opciones.length < 2 || opciones.length > 4 || Array.from(opciones).some(o => !o)) return { error: 'necesita entre 2 y 4 opciones seguidas: A) B) C) D)' };
     const idx = 'ABCD'.indexOf(respuestaTxt.charAt(0).toUpperCase());
-    if (idx < 0) return { error: 'la RESPUESTA debe ser una letra: A, B, C o D' };
+    if (idx < 0 || idx >= opciones.length) return { error: 'la RESPUESTA debe ser una de las letras de las opciones (' + 'ABCD'.slice(0, opciones.length).split('').join(', ') + ')' };
     return { pregunta: { tipo: 'multiple', enunciado, opciones, respuestaCorrecta: idx } };
   }
 
@@ -5580,7 +5588,7 @@ RESPUESTA: C
   function repartirParrafos(texto){
     const limpio = String(texto).replace(/^[ \t]*-{3,}[ \t]*$/gm, '\n\n---\n\n');
     let trozos = limpio.split(/\n\s*\n/).map(t => t.trim()).filter(Boolean);
-    if (trozos.length === 1 && trozos[0].includes('\n') && !/^\s*(?:[•\-*·]|\d+[.)])\s+/m.test(trozos[0])) {
+    if (trozos.length === 1 && trozos[0].includes('\n') && !/^\s*(?:[•\-*·]|\d+[.)])\s+/m.test(trozos[0]) && !trozos[0].split('\n').every(l => l.includes(' | ')) && !/^[^\p{L}\p{N}]*(?:importante|recuerda|ejemplo|nota|atenci[oó]n|dato curioso|consejo|definici[oó]n|clave|objetivos?|puntos clave|en resumen|resumen|caso pr[aá]ctico|paso a paso|piensa|mito|realidad|advertencia|truco|historia|decide|respuesta|cifra|cita|destacado)\s*:/iu.test(trozos[0])) {
       trozos = trozos[0].split('\n').map(t => t.trim()).filter(Boolean);
     }
     return trozos;
