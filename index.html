@@ -968,6 +968,9 @@ div[style*="max-width:640px"][style*="box-shadow"], .ruta-hoja{
 
 /* Foros retirados */
 #foroToggleBtn, #foroPanelEstudiante, .foro-toggle-btn-prof, .foro-panel-prof{ display:none !important; }
+
+.lec-mark{ background:linear-gradient(transparent 10%, #fde68a 10%); color:inherit; padding:0 3px; border-radius:4px; }
+.lec-texto em{ font-style:italic; }
 </style>
 </head>
 <body>
@@ -3655,7 +3658,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
     'importante': ['⚠️', '#f59e0b', 'Importante'], 'recuerda': ['🧠', '#8b5cf6', 'Recuerda'], 'ejemplo': ['💡', '#0ea5a4', 'Ejemplo'],
     'nota': ['📝', '#3b82f6', 'Nota'], 'atencion': ['🚨', '#ef4444', 'Atención'], 'dato curioso': ['✨', '#ec4899', 'Dato curioso'],
     'consejo': ['🎯', '#10b981', 'Consejo'], 'definicion': ['📖', '#6366f1', 'Definición'], 'clave': ['🔑', '#f59e0b', 'Idea clave'],
-    'objetivo': ['🎯', '#0ea5a4', 'Objetivo'], 'objetivos': ['🎯', '#0ea5a4', 'Objetivos'],
+    'destacado': ['⭐', '#f59e0b', 'Destacado'], 'objetivo': ['🎯', '#0ea5a4', 'Objetivo'], 'objetivos': ['🎯', '#0ea5a4', 'Objetivos'],
     'puntos clave': ['🔑', '#0ea5a4', 'Puntos clave'], 'resumen': ['📌', '#6366f1', 'En resumen'], 'en resumen': ['📌', '#6366f1', 'En resumen'],
     'caso practico': ['🧩', '#3b82f6', 'Caso práctico'], 'caso': ['🧩', '#3b82f6', 'Caso práctico'],
     'paso a paso': ['🪜', '#10b981', 'Paso a paso'], 'piensa': ['🤔', '#ec4899', 'Para pensar'],
@@ -3796,11 +3799,11 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
     document.documentElement.style.setProperty('--acento', LEC_PALETA[posModulo % LEC_PALETA.length]);
     contenidoSeccionIntro.classList.add('lec-intro');
     const _delMod = contenidoFlat.filter(x => x.moduloNombre === item.moduloNombre);
-    const _temasMod = Array.from(new Set(_delMod.map(x => x.temaNombre)));
+    const _temasMod = Array.from(new Set(_delMod.filter(x => x.temaNombre !== 'Introducción').map(x => x.temaNombre)));
     const _numTema = _temasMod.indexOf(item.temaNombre) + 1;
-    const _subsTema = Array.from(new Set(_delMod.filter(x => x.temaNombre === item.temaNombre).map(x => x.subtemaNombre)));
+    const _subsTema = Array.from(new Set(_delMod.filter(x => x.temaNombre === item.temaNombre && !/^Introducción/.test(x.subtemaNombre)).map(x => x.subtemaNombre)));
     const _numSub = _subsTema.indexOf(item.subtemaNombre) + 1;
-    if (esInicioDeSubtema) contenidoSeccionEtiqueta.textContent = `${LEC_ICONOS[posModulo % LEC_ICONOS.length]}  MÓDULO ${posModulo + 1} · TEMA ${_numTema} · LECCIÓN ${_numSub} DE ${_subsTema.length}`;
+    if (esInicioDeSubtema) contenidoSeccionEtiqueta.textContent = (item.temaNombre === 'Introducción' ? `${LEC_ICONOS[posModulo % LEC_ICONOS.length]}  MÓDULO ${posModulo + 1} · PRESENTACIÓN` : (/^Introducción/.test(item.subtemaNombre) ? `${LEC_ICONOS[posModulo % LEC_ICONOS.length]}  MÓDULO ${posModulo + 1} · TEMA ${_numTema} · PRESENTACIÓN` : `${LEC_ICONOS[posModulo % LEC_ICONOS.length]}  MÓDULO ${posModulo + 1} · TEMA ${_numTema} · LECCIÓN ${_numSub} DE ${_subsTema.length}`));
     const mismoSub = (x) => x.moduloNombre === item.moduloNombre && x.temaNombre === item.temaNombre && x.subtemaNombre === item.subtemaNombre;
     const pantallasSub = contenidoFlat.filter(mismoSub);
     const posEnSub = contenidoFlat.slice(0, contenidoIndex + 1).filter(mismoSub).length;
@@ -3811,9 +3814,9 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
     const _esIniTema = _esIniMod || itemAnterior.temaNombre !== item.temaNombre;
     let portadaHtml = '';
     if (esInicioDeSubtema && _esIniMod) {
-      const nl = new Set(_delMod.map(x => x.temaNombre + '|' + x.subtemaNombre)).size;
+      const nl = new Set(_delMod.filter(x => x.temaNombre !== 'Introducción' && !/^Introducción/.test(x.subtemaNombre)).map(x => x.temaNombre + '|' + x.subtemaNombre)).size;
       portadaHtml = `<div class="lec-portada"><div class="num">${posModulo + 1}</div><div class="datos"><small>MÓDULO ${posModulo + 1} DE ${nombresModulo.length}</small><h2>${escaparHtmlImp(item.moduloNombre)}</h2><p>${_temasMod.length} ${_temasMod.length === 1 ? 'tema' : 'temas'} · ${nl} ${nl === 1 ? 'lección' : 'lecciones'}</p><ul>${_temasMod.map((t, k) => `<li><b>${k + 1}</b>${escaparHtmlImp(t)}</li>`).join('')}</ul></div></div>`;
-    } else if (esInicioDeSubtema && _esIniTema) {
+    } else if (esInicioDeSubtema && _esIniTema && item.temaNombre !== 'Introducción') {
       portadaHtml = `<div class="lec-portada-tema"><small>TEMA ${_numTema} DE ${_temasMod.length}</small><b>${escaparHtmlImp(item.temaNombre)}</b></div>`;
     }
     if (esInicioDeSubtema && contenidoIndex > 0) mostrarAvisoToast('🎉 ¡Subtema completado! Sigue así.');
@@ -5625,7 +5628,8 @@ RESPUESTA: C
     const finalRef = { preguntas: preguntasFinal };
     const avisos = [];
     let mod = null, tema = null, sub = null;
-    let destino = null; // dónde se está acumulando texto: {tipo, ref}
+    const prefacio = { bloques: [] };
+    let destino = { tipo: 'bloques', ref: prefacio }; // dónde se está acumulando texto: {tipo, ref} (al inicio: la presentación del curso)
     const preguntaPorDefecto = (opciones && opciones.preguntaPorDefecto) || null;
     let ctxPregunta = preguntaPorDefecto; // qué tipo de preguntas se están escribiendo (para "PREGUNTA:" sin más)
     let buffer = [];
@@ -5686,7 +5690,7 @@ RESPUESTA: C
     }
 
     function agregarMedio(tipo, valorCrudo){
-      const ref = (destino && destino.tipo === 'bloques') ? destino.ref : (sub || tema || mod);
+      const ref = (destino && destino.tipo === 'bloques') ? destino.ref : (sub || tema || mod || prefacio);
       if (!ref) { mediosAntesDelModulo++; return; }
       if (!destino || destino.tipo !== 'bloques') destino = { tipo: 'bloques', ref };
       const v = String(valorCrudo || '').trim().replace(/^\[\s*|\s*\]$/g, '').trim();
@@ -5739,6 +5743,10 @@ RESPUESTA: C
         if (!valor) avisos.push(`Línea ${i + 1}: el MÓDULO no tiene nombre.`);
         mod = { nombre: valor || 'Módulo sin nombre', bloques: [], preguntas: [], temas: [] };
         modulos.push(mod); tema = null; sub = null; ctxPregunta = preguntaPorDefecto;
+        if (modulos.length === 1 && prefacio.bloques.length) {
+          const crudo = prefacio.bloques.map(b => b.tipo === 'texto' ? b.contenido : '').join(' ');
+          if (!/se ignora|plantilla/i.test(crudo)) mod.bloques = prefacio.bloques.slice();
+        }
         destino = { tipo: 'bloques', ref: mod };
       } else if (tipo === 'tema') {
         if (!mod) { avisos.push(`Línea ${i + 1}: hay un TEMA antes de cualquier MÓDULO; se ignoró.`); destino = null; return; }
@@ -5824,7 +5832,7 @@ RESPUESTA: C
     return { filas, medTema, medSub, alertas };
   }
 
-  function htmlACursoTexto(html, avisosExternos){
+  function htmlACursoTexto(html, avisosExternos, extras){
     const avisos = avisosExternos || [];
     const notas = [];
     const dom = new DOMParser().parseFromString(/<html[\s>]/i.test(html) ? html : ('<!DOCTYPE html><html><body>' + html + '</body></html>'), 'text/html');
@@ -5856,6 +5864,16 @@ RESPUESTA: C
             const txt = sub.map(p => p.v).join('');
             const m = txt.match(/^(\s*)([\s\S]*?)(\s*)$/);
             agregarTextoParte(partes, m[2] ? (m[1] + '**' + m[2] + '**' + m[3]) : txt);
+          } else sub.forEach(p => partes.push(p));
+          return;
+        }
+        if (tag === 'EM' || tag === 'I') {
+          const sub = [];
+          recorrerInline(h, sub);
+          if (sub.every(p => p.k === 't')) {
+            const txt = sub.map(p => p.v).join('');
+            const m = txt.match(/^(\s*)([\s\S]*?)(\s*)$/);
+            agregarTextoParte(partes, (m[2] && !/\*/.test(m[2])) ? (m[1] + '*' + m[2] + '*' + m[3]) : txt);
           } else sub.forEach(p => partes.push(p));
           return;
         }
@@ -5917,15 +5935,41 @@ RESPUESTA: C
       extra.forEach(x => items.push(x));
     }
 
+    function textoDeCelda(c){
+      const piezas = [];
+      const rec = (n) => {
+        Array.from(n.childNodes).forEach(x => {
+          if (x.nodeType === 3) { if (x.nodeValue.trim()) piezas.push({ t: x.nodeValue.replace(/\s+/g, ' ') }); return; }
+          if (x.nodeType !== 1) return;
+          if (/^(P|DIV|LI|H[1-6])$/.test(x.tagName)) { const partes = []; recorrerInline(x, partes); piezas.push({ b: partes.filter(p => p.k === 't').map(p => p.v).join('').replace(/\s+/g, ' ').trim() }); }
+          else if (/^(UL|OL)$/.test(x.tagName)) rec(x);
+          else if (x.tagName === 'IMG') { /* las imágenes de tablas se agregan aparte */ }
+          else { const partes = []; recorrerInline({ childNodes: [x] }, partes); piezas.push({ t: partes.filter(p => p.k === 't').map(p => p.v).join('') }); }
+        });
+      };
+      rec(c);
+      let txt = '';
+      piezas.forEach(p => { if (p.b !== undefined) { if (p.b) txt += (txt ? ' / ' : '') + p.b; } else txt += p.t; });
+      return txt.replace(/\s+/g, ' ').replace(/\|/g, '¦').trim();
+    }
+
     function tablaAItems(tabla){
       const filas = [];
       const extra = [];
       tabla.querySelectorAll('tr').forEach(tr => {
-        const celdas = Array.from(tr.children).filter(c => /^T[DH]$/.test(c.tagName)).map(c => c.textContent.replace(/\s+/g, ' ').trim());
-        if (celdas.some(Boolean)) filas.push(celdas.join(' | '));
+        const celdas = Array.from(tr.children).filter(c => /^T[DH]$/.test(c.tagName)).map(textoDeCelda);
+        if (celdas.some(Boolean)) filas.push(celdas);
         tr.querySelectorAll('img').forEach(im => { const s = im.getAttribute('src') || ''; if (importImagenes[s] || /^https?:\/\//i.test(s)) extra.push({ t: 'img', valor: s }); });
       });
-      if (filas.length) items.push({ t: 'p', texto: filas.join('\n') });
+      if (filas.length) {
+        const columnas = Math.max(...filas.map(f => f.length));
+        if (columnas === 1) {
+          // Un recuadro de una sola celda en Word = una idea destacada
+          items.push({ t: 'p', texto: 'Destacado: ' + filas.map(f => f[0]).filter(Boolean).join('\n') });
+        } else {
+          items.push({ t: 'p', texto: filas.map(f => { while (f.length < columnas) f.push(''); return f.map(c => c || ' ').join(' | '); }).join('\n') });
+        }
+      }
       extra.forEach(x => items.push(x));
     }
 
@@ -5951,6 +5995,12 @@ RESPUESTA: C
           listaAItems(h);
         } else if (tag === 'TABLE') {
           tablaAItems(h);
+        } else if (tag === 'BLOCKQUOTE') {
+          const partes = [];
+          recorrerInline(h, partes);
+          const txt = partes.filter(p => p.k === 't').map(p => p.v).join('').replace(/\s+/g, ' ').trim();
+          if (txt) items.push({ t: 'p', texto: (/cita/.test(h.className) ? 'Cita: ' : 'Destacado: ') + txt });
+          partes.filter(p => p.k === 'img' || p.k === 'video').forEach(p => items.push(medioAItem(p)));
         } else if (/^(IMG|A|STRONG|B|EM|I|U|SPAN|BR|FONT|SMALL|MARK)$/.test(tag)) {
           const partes = [];
           recorrerInline({ childNodes: [h] }, partes);
@@ -5980,6 +6030,23 @@ RESPUESTA: C
       notas.push('No se encontraron títulos. Usa estilos de título de Word (Título 1, 2, 3) o escribe MÓDULO 1: …, TEMA 1: …, SUBTEMA 1: …');
     }
 
+    if (extras) {
+      const norm = (s) => String(s).replace(/\*+/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+      const conFondo = new Set((extras.parrafos || []).map(norm));
+      const frases = (extras.frases || []).slice();
+      items.forEach(it => {
+        if (it.t !== 'p' || /\n/.test(it.texto) || detectarMarca(it.texto)) return;
+        if (conFondo.has(norm(it.texto)) && it.texto.length <= 700) { it.texto = 'Destacado: ' + it.texto; return; }
+        for (let k = 0; k < frases.length; k++) {
+          const f = frases[k];
+          const pos = it.texto.indexOf(f);
+          if (pos >= 0 && norm(f) !== norm(it.texto) && !/==/.test(it.texto.slice(Math.max(0, pos - 2), pos + f.length + 2))) {
+            it.texto = it.texto.slice(0, pos) + '==' + f + '==' + it.texto.slice(pos + f.length);
+            frases.splice(k, 1); k--;
+          }
+        }
+      });
+    }
     const salida = [];
     items.forEach(it => {
       if (it.t === 'p') salida.push(it.texto);
@@ -6020,10 +6087,62 @@ RESPUESTA: C
       .then(() => { if (!window.mammoth) throw new Error('mammoth'); return window.mammoth; });
   }
 
+  // Lee del Word lo que el convertidor normal no ve: resaltados con marcador, párrafos con fondo de color o recuadro
+  async function extraerDestacadosDocx(buf){
+    const out = { parrafos: [], frases: [] };
+    try {
+      if (typeof DecompressionStream === 'undefined') return out;
+      const u8 = new Uint8Array(buf), dv = new DataView(buf);
+      let eocd = -1;
+      for (let i = u8.length - 22; i >= Math.max(0, u8.length - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+      if (eocd < 0) return out;
+      const total = dv.getUint16(eocd + 10, true);
+      let p = dv.getUint32(eocd + 16, true), hallado = null;
+      for (let n = 0; n < total; n++) {
+        if (dv.getUint32(p, true) !== 0x02014b50) break;
+        const metodo = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+        const nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+        if (new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl)) === 'word/document.xml') { hallado = { metodo, csize, off }; break; }
+        p += 46 + nl + el + cl;
+      }
+      if (!hallado) return out;
+      const ini = hallado.off + 30 + dv.getUint16(hallado.off + 26, true) + dv.getUint16(hallado.off + 28, true);
+      const datos = u8.subarray(ini, ini + hallado.csize);
+      let bytes = datos;
+      if (hallado.metodo !== 0) bytes = new Uint8Array(await new Response(new Blob([datos]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+      const xml = new DOMParser().parseFromString(new TextDecoder().decode(bytes), 'application/xml');
+      const hijo = (el, nombre) => Array.from(el.children).find(c => c.tagName === nombre) || null;
+      const atr = (el, a) => (el && (el.getAttribute('w:' + a) || el.getAttribute(a))) || '';
+      const relleno = (shd) => { const f = atr(shd, 'fill').toUpperCase(); return !!shd && f && f !== 'AUTO' && f !== 'FFFFFF'; };
+      const textoDe = (el) => Array.from(el.getElementsByTagName('w:t')).map(t => t.textContent).join('');
+      Array.from(xml.getElementsByTagName('w:p')).forEach(par => {
+        const texto = textoDe(par).replace(/\s+/g, ' ').trim();
+        if (!texto) return;
+        const ppr = hijo(par, 'w:pPr');
+        const destacado = ppr && (relleno(hijo(ppr, 'w:shd')) || hijo(ppr, 'w:pBdr'));
+        if (destacado) { out.parrafos.push(texto); return; }
+        let acum = '';
+        const cerrar = () => { const t = acum.replace(/\s+/g, ' ').trim(); if (t.length >= 3 && t !== texto) out.frases.push(t); acum = ''; };
+        Array.from(par.children).forEach(r => {
+          if (r.tagName !== 'w:r') return;
+          const rpr = hijo(r, 'w:rPr');
+          const hl = rpr && hijo(rpr, 'w:highlight');
+          const marcado = rpr && ((hl && atr(hl, 'val') !== 'none') || relleno(hijo(rpr, 'w:shd')));
+          if (marcado) acum += textoDe(r); else if (textoDe(r).trim()) cerrar();
+        });
+        cerrar();
+      });
+    } catch (e) { /* si algo falla, se importa igual sin los destacados */ }
+    return out;
+  }
+
   async function leerDocx(f){
     const mammoth = await cargarMammoth();
     const avisos = [];
-    const res = await mammoth.convertToHtml({ arrayBuffer: await f.arrayBuffer() }, {
+    const bufDocx = await f.arrayBuffer();
+    const extras = await extraerDestacadosDocx(bufDocx);
+    const res = await mammoth.convertToHtml({ arrayBuffer: bufDocx }, {
+      styleMap: ["p[style-name='Quote'] => blockquote.cita:fresh", "p[style-name='Cita'] => blockquote.cita:fresh", "p[style-name='Intense Quote'] => blockquote.destacado:fresh", "p[style-name='Cita destacada'] => blockquote.destacado:fresh", "p[style-name='Destacado'] => blockquote.destacado:fresh", "p[style-name='Nota'] => blockquote.destacado:fresh", "p[style-name='Importante'] => blockquote.destacado:fresh"],
       convertImage: mammoth.images.imgElement(async (image) => {
         const tipo = String(image.contentType || '').toLowerCase();
         if (!/^image\/(png|jpe?g|gif|bmp|webp)$/.test(tipo)) {
@@ -6034,7 +6153,7 @@ RESPUESTA: C
         return { src: nuevoTokenImagen(base64ABlob(b64, tipo), 'imagen.' + (tipo.split('/')[1] || 'jpg').replace('jpeg', 'jpg')) };
       })
     });
-    return htmlACursoTexto(res.value, avisos);
+    return htmlACursoTexto(res.value, avisos, extras);
   }
 
   // ----- PDF -----
@@ -6337,6 +6456,8 @@ RESPUESTA: C
   function textoBloqueAHtml(texto){
     let h = escaparHtmlImp(texto);
     h = h.replace(/\*\*([^*\n](?:[^*]*?[^*\n])?)\*\*/g, '<strong>$1</strong>');
+    h = h.replace(/\*(\S(?:[^*\n]*?\S)?)\*/g, '<em>$1</em>');
+    h = h.replace(/==(\S(?:[^=\n]*?\S)?)==/g, '<mark class="lec-mark">$1</mark>');
     h = h.replace(/https?:\/\/(?:(?!&(?:lt|gt|quot);)[^\s<])+/g, (m) => {
       const fin = (m.match(/[.,;:!?)\]]+$/) || [''])[0];
       const url = fin ? m.slice(0, -fin.length) : m;
