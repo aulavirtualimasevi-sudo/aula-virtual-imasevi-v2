@@ -1421,6 +1421,9 @@ div[style*="max-width:640px"][style*="box-shadow"], .ruta-hoja{
     currentRole = 'estudiante';
     mode = 'register';
   }
+  // Matricularse en un curso exige autenticarse en ese momento (aunque ya hubiera una sesión abierta)
+  let autenticadoAhora = false;
+  let avisoReautenticar = false;
 
   // --- Elementos ---
   const loadingScreen = document.getElementById('loadingScreen');
@@ -1937,6 +1940,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
     e.preventDefault();
     clearMsgs();
     submitBtn.disabled = true;
+    autenticadoAhora = true;
     const email = emailInput.value.trim();
     const password = passInput.value;
     const nombre = nombreInput.value.trim();
@@ -9256,6 +9260,7 @@ CONTENIDO DEL CURSO (aquí empieza):
   googleBtn.addEventListener('click', async () => {
     clearMsgs();
     googleBtn.disabled = true;
+    autenticadoAhora = true;
     try {
       const cred = await signInWithPopup(auth, googleProvider);
       const uid = cred.user.uid;
@@ -9576,7 +9581,7 @@ CONTENIDO DEL CURSO (aquí empieza):
       // Si entró usando el enlace de invitación de un curso y todavía no está matriculado
       // en ese curso, se matricula ahora mismo, así es como un estudiante que ya tiene
       // cuenta puede sumar más cursos: simplemente abriendo el enlace del nuevo curso.
-      const cursoParaUnir = cursoInvitacionId || cursoPendienteId;
+      const cursoParaUnir = autenticadoAhora ? (cursoInvitacionId || cursoPendienteId) : null;
       let matriculadoAhora = false;
       if (cursoParaUnir && !cursosIds.includes(cursoParaUnir)) {
         let existeCurso = true;
@@ -9587,7 +9592,7 @@ CONTENIDO DEL CURSO (aquí empieza):
           try { await updateDoc(doc(db, 'usuarios', uid), { cursosIds: cursosIds }); } catch (err) { /* se sigue con la lista en memoria */ }
         }
       }
-      try { localStorage.removeItem('imasevi_curso_pendiente'); } catch (err) {}
+      if (autenticadoAhora) { try { localStorage.removeItem('imasevi_curso_pendiente'); } catch (err) {} }
       if (matriculadoAhora) {
         // nada más: el aviso se muestra cuando el curso ya está en pantalla
       } else if (cursosIds.length > 0 && !Array.isArray(datosUsuario.cursosIds)) {
@@ -9706,6 +9711,14 @@ CONTENIDO DEL CURSO (aquí empieza):
   onAuthStateChanged(auth, async (user) => {
     loadingScreen.style.display = 'none';
 
+    // Entró con un enlace de curso pero había una sesión guardada: se cierra y se pide iniciar sesión de nuevo
+    if (user && cursoInvitacionId && !autenticadoAhora) {
+      avisoReautenticar = true;
+      mode = 'login';
+      try { await signOut(auth); } catch (err) {}
+      return;
+    }
+
     if (!user) {
       detenerConteoDePermanencia();
       detenerRelojVisible();
@@ -9718,6 +9731,11 @@ CONTENIDO DEL CURSO (aquí empieza):
       loginView.style.display = 'block';
       submitBtn.disabled = false;
       renderRoleUI();
+      if (avisoReautenticar) {
+        avisoReautenticar = false;
+        renderRoleUI();
+        showInfo('Para matricularte en este curso, inicia sesión con tu correo y contraseña (o con Google). Si aún no tienes cuenta, usa "Crear cuenta".');
+      }
       let cerradoPorInactividad = false;
       try { cerradoPorInactividad = sessionStorage.getItem('imasevi_cierre_por_inactividad') === 'true'; } catch (err) {}
       if (cerradoPorInactividad) {
