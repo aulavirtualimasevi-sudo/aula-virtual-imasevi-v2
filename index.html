@@ -3672,6 +3672,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
     'paso a paso': ['🪜', '#10b981', 'Paso a paso'], 'piensa': ['🤔', '#ec4899', 'Para pensar'],
     'mito': ['❌', '#ef4444', 'Mito'], 'realidad': ['✅', '#10b981', 'Realidad'],
     'historia': ['📖', '#0ea5a4', 'La historia'], 'decide': ['🚦', '#f97316', '¿Qué harías?'], 'respuesta': ['✅', '#10b981', 'Respuesta explicada'],
+    'norma': ['⚖️', '#1d4ed8', 'Lo que exige la norma'], 'buena practica': ['⭐', '#10b981', 'Buena práctica'], 'analisis': ['🔎', '#f97316', 'Análisis del caso'],
     'advertencia': ['⛔', '#ef4444', 'Advertencia'], 'truco': ['⚡', '#f59e0b', 'Truco'], 'sabias que': ['✨', '#ec4899', '¿Sabías que?']
   };
 
@@ -5660,7 +5661,7 @@ RESPUESTA: C
   function repartirParrafos(texto){
     const limpio = String(texto).replace(/^[ \t]*-{3,}[ \t]*$/gm, '\n\n---\n\n');
     let trozos = limpio.split(/\n\s*\n/).map(t => t.trim()).filter(Boolean);
-    if (trozos.length === 1 && trozos[0].includes('\n') && !/^\s*(?:[•\-*·]|\d+[.)])\s+/m.test(trozos[0]) && !trozos[0].split('\n').every(l => l.includes(' | ')) && !/^[^\p{L}\p{N}]*(?:importante|recuerda|ejemplo|nota|atenci[oó]n|dato curioso|consejo|definici[oó]n|clave|objetivos?|puntos clave|en resumen|resumen|caso pr[aá]ctico|paso a paso|piensa|mito|realidad|advertencia|truco|historia|decide|respuesta|cifra|cita|destacado)\s*:/iu.test(trozos[0])) {
+    if (trozos.length === 1 && trozos[0].includes('\n') && !/^\s*(?:[•\-*·]|\d+[.)])\s+/m.test(trozos[0]) && !trozos[0].split('\n').every(l => l.includes(' | ')) && !/^[^\p{L}\p{N}]*(?:importante|recuerda|ejemplo|nota|atenci[oó]n|dato curioso|consejo|definici[oó]n|clave|objetivos?|puntos clave|en resumen|resumen|caso pr[aá]ctico|paso a paso|piensa|mito|realidad|advertencia|truco|historia|decide|respuesta|norma|buena pr[aá]ctica|an[aá]lisis|cifra|cita|destacado)\s*:/iu.test(trozos[0])) {
       trozos = trozos[0].split('\n').map(t => t.trim()).filter(Boolean);
     }
     return trozos;
