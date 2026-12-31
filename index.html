@@ -8660,6 +8660,8 @@ CONTENIDO DEL CURSO (aquí empieza):
     }
 
     const fecha = new Date().toLocaleDateString('es-PA', { day: 'numeric', month: 'long', year: 'numeric' });
+    const limpiarNombreArchivo = (t) => String(t || '').replace(/[\\/:*?"<>|·]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const tituloArchivo = [nombreEstudiante, numeroDocumento, tituloExamen].map(limpiarNombreArchivo).filter(Boolean).join(' - ');
     const lista = detalle || [];
     const color = aprobado ? '#43a22e' : '#b3261e';
 
@@ -8673,7 +8675,7 @@ CONTENIDO DEL CURSO (aquí empieza):
         const esE = o === d.respuestaElegidaTexto;
         const cls = esC ? 'op c' : (esE ? 'op e' : 'op');
         const marca = esC ? ' ✔' : (esE ? ' ✘' : '');
-        return `<span class="${cls}">${'ABCDEFGH'[k] || (k + 1)}) ${E(o)}${marca}${esE && esC ? ' (su respuesta)' : ''}</span>`;
+        return `<span class="${cls}"><span class="cas">${esE ? '☑' : '☐'}</span> ${'ABCDEFGH'[k] || (k + 1)}) ${E(o)}${marca}</span>`;
       }).join('');
       return `<div class="pregunta">${cabeza}<div class="ops">${filas}</div>${d.respuestaElegidaTexto === '(sin responder)' ? '<div class="compacta"><span class="elegida">Sin responder</span></div>' : ''}</div>`;
     }).join('');
@@ -8689,7 +8691,7 @@ CONTENIDO DEL CURSO (aquí empieza):
       <html lang="es">
       <head>
         <meta charset="UTF-8">
-        <title>Examen · ${E(nombreEstudiante)}</title>
+        <title>${E(tituloArchivo)}</title>
         <style>
           @page { size: letter; margin: 1.3cm; }
           * { box-sizing: border-box; }
@@ -8708,8 +8710,8 @@ CONTENIDO DEL CURSO (aquí empieza):
           .leyenda { font-weight: 400; font-size: 9.5px; color: #5b6b87; }
           .pregunta { break-inside: avoid; font-size: 11px; line-height: 1.25; margin-bottom: 5px; }
           .num { font-weight: 700; } .num.bien { color: #1f7a3d; } .num.mal { color: #b3261e; }
-          .ops { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; padding-left: 12px; }
-          .op { display: block; } .op.c { color: #1f7a3d; font-weight: 700; } .op.e { color: #b3261e; font-weight: 700; text-decoration: underline; }
+          .ops { padding-left: 12px; }
+          .op { display: inline-block; margin-right: 14px; vertical-align: top; } .cas { font-size: 1.05em; } .op.c { color: #1f7a3d; font-weight: 700; } .op.e { color: #b3261e; font-weight: 700; text-decoration: underline; }
           .op.c.e, .op.e.c { color: #1f7a3d; }
           .compacta { padding-left: 12px; } .correcta { color: #1f7a3d; margin-right: 12px; } .elegida { color: #b3261e; }
           #firmas { margin-top: auto; padding-top: 22px; display: flex; justify-content: space-between; gap: 60px; }
@@ -8731,7 +8733,7 @@ CONTENIDO DEL CURSO (aquí empieza):
               <tr><td class="etiqueta">Curso</td><td>${E(cursoNombre)}</td><td class="etiqueta">Examen</td><td>${E(tituloExamen)}</td></tr>
             </table>
             <div class="resultado"><p class="puntaje">${puntaje} / 100</p><p class="estado">${aprobado ? 'APROBADO' : 'NO APROBADO'}</p></div>
-            ${lista.length ? `<div class="preguntas-titulo"><span>Preguntas y respuestas (${lista.length})</span><span class="leyenda">✔ respuesta correcta · ✘ respuesta del estudiante (incorrecta)</span></div><div id="listaPreguntas"></div>` : ''}
+            ${lista.length ? `<div class="preguntas-titulo"><span>Preguntas y respuestas (${lista.length})</span><span class="leyenda">☑ lo que marcó el estudiante · ✔ respuesta correcta · ✘ marcó una incorrecta</span></div><div id="listaPreguntas"></div>` : ''}
           </div>
           <div id="firmas">
             <div class="firma"><div class="linea">${E(nombreEstudiante)}</div><div class="sub">Firma del estudiante · ${E(tipoDocumentoLabel)} ${E(numeroDocumento || '')}</div></div>
@@ -8941,7 +8943,7 @@ CONTENIDO DEL CURSO (aquí empieza):
       '.pie{ text-align:center; font-size:.85em; color:#8493ab; margin-top:.4em; }';
     const script = '<script>window.addEventListener("load",function(){setTimeout(function(){document.querySelectorAll(".hoja").forEach(function(h){var fs=13;while(h.scrollHeight>h.clientHeight+1&&fs>5){fs-=0.25;h.style.fontSize=fs+"px";}});window.focus();window.print();},300);});<\/script>';
     ventana.document.open();
-    ventana.document.write('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Informe de calificación final</title><style>' + css + '</style></head><body>' + hojas.join('') + script + '</body></html>');
+    ventana.document.write('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>' + (items.length === 1 ? [items[0].est.nombre, items[0].est.numeroDocumento, 'Informe final'].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]+/g, ' ') : 'Informes finales - ' + (items[0].curso.nombre || '').replace(/[\\/:*?"<>|]+/g, ' ')) + '</title><style>' + css + '</style></head><body>' + hojas.join('') + script + '</body></html>');
     ventana.document.close();
   }
 
