@@ -2343,7 +2343,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
           </p>
           <div class="eval-lista" data-eval-for="${curso.id}"></div>
           <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--line);">
-            <button type="button" class="toggle-formula-btn" data-curso-id="${curso.id}" style="padding:7px 12px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink-soft); font-size:12.5px; font-weight:600; cursor:pointer;">⚙️ Fórmula de aprobación y Examen Final ▾</button>
+            <button type="button" class="toggle-formula-btn" data-curso-id="${curso.id}" style="padding:7px 12px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink-soft); font-size:12.5px; font-weight:600; cursor:pointer;">⚙️ Ponderación de la nota (%) y Examen Final ▾</button>
             <div class="formula-panel" data-formula-for="${curso.id}" style="display:none; padding:12px; margin-top:8px; background:#fff; border:1px solid var(--line); border-radius:8px;"></div>
           </div>
         </div>
@@ -4483,6 +4483,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
       </select>
       <textarea class="pregunta-enunciado-input" rows="2" placeholder="Escribe la pregunta..." style="width:100%; padding:7px 8px; border:1px solid var(--line); border-radius:6px; font-size:12.5px; margin-bottom:8px; resize:vertical;"></textarea>
       <div class="pregunta-opciones-wrap" style="display:flex; flex-direction:column; gap:6px; margin-bottom:8px;"></div>
+      <textarea class="pregunta-explicacion-input" rows="2" placeholder="Explicación (opcional): por qué esa es la respuesta correcta. El estudiante la ve si falla la pregunta." style="width:100%; padding:7px 8px; border:1px solid var(--line); border-radius:6px; font-size:12.5px; margin-bottom:8px; resize:vertical;"></textarea>
       <div style="display:flex; gap:8px;">
         <button type="button" class="pregunta-guardar-btn" style="padding:7px 12px; border:none; border-radius:6px; background:var(--ink); color:#fff; font-size:12px; font-weight:600; cursor:pointer;">Guardar pregunta</button>
         <button type="button" class="pregunta-cancelar-btn" style="padding:7px 12px; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--ink-soft); font-size:12px; font-weight:600; cursor:pointer;">Cancelar</button>
@@ -4516,6 +4517,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
     if (esEdicion) {
       tipoSelect.value = preguntaExistente.tipo;
       enunciadoInput.value = preguntaExistente.enunciado;
+      formWrap.querySelector('.pregunta-explicacion-input').value = preguntaExistente.explicacion || '';
       pintarOpciones(preguntaExistente.tipo, preguntaExistente.opciones, preguntaExistente.respuestaCorrecta);
     } else {
       pintarOpciones('multiple', null, null);
@@ -4529,7 +4531,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
       const enunciado = enunciadoInput.value.trim();
       if (!enunciado) { alert('Escribe el enunciado de la pregunta.'); return; }
       const tipo = tipoSelect.value;
-      let datos = { nivel, nivelId, cursoId, tipo, enunciado };
+      let datos = { nivel, nivelId, cursoId, tipo, enunciado, explicacion: formWrap.querySelector('.pregunta-explicacion-input').value.trim() };
 
       if (tipo === 'vf') {
         const seleccion = formWrap.querySelector('input[name="pregunta-vf"]:checked');
@@ -4733,7 +4735,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
               else if (elegidas[actual] === i) cls = 'sel';
               return `<button type="button" class="ex-opc ${cls}" data-i="${i}" data-l="${'ABCDEFGH'[i] || i + 1}" ${revelada ? 'disabled' : ''}>${E(op)}</button>`;
             }).join('')}</div>
-            ${revelada ? (esCorrectaOpc(p, elegidas[actual]) ? '<div class="ex-fb" style="background:#ecfdf5; color:#047857;">🎉 ¡Correcto!</div>' : '<div class="ex-fb" style="background:#fff1f2; color:#be123c;">Casi. La respuesta correcta está marcada en verde.</div>') : ''}
+            ${revelada ? (esCorrectaOpc(p, elegidas[actual]) ? '<div class="ex-fb" style="background:#ecfdf5; color:#047857;">🎉 ¡Correcto!</div>' : '<div class="ex-fb" style="background:#fff1f2; color:#be123c;">Casi. La respuesta correcta está marcada en verde.' + (p.explicacion ? '<br><span style="color:#14233a; font-weight:500;">💡 ' + E(p.explicacion) + '</span>' : '') + '</div>') : ''}
             <div class="ex-nav">
               <button type="button" class="ex-ant" style="background:#eef2f7; color:#51607d;" ${actual === 0 || !calificado ? 'disabled' : ''}>← Anterior</button>
               ${(!calificado && !revelada)
@@ -4790,11 +4792,17 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
 
       function pintarResultado(puntaje, aprobado, detalle){
         let correccionHtml = '';
-        if (!calificado) {
-          correccionHtml = detalle.map(({ p, esCorrecta }) => `
-            <div style="padding:8px 0; border-bottom:1px solid var(--line); font-size:13px;">
-              <div style="font-weight:700; color:var(--ink); margin-bottom:3px;">${esCorrecta ? '✅' : '❌'} ${p.enunciado}</div>
-              ${!esCorrecta ? `<div style="color:var(--teal); font-size:12.5px;">Respuesta correcta: ${p.tipo === 'vf' ? (p.respuestaCorrecta ? 'Verdadero' : 'Falso') : p.opciones[p.respuestaCorrecta]}</div>` : ''}
+        const EE = escaparHtmlImp;
+        const textoOp = (p, v) => v === null || v === undefined ? '(sin responder)' : (p.tipo === 'vf' ? (v ? 'Verdadero' : 'Falso') : (p.opciones || [])[v]);
+        // Repaso sin nota: se revisan todas. Examen de módulo con nota: se retroalimentan las que falló
+        const revisar = !calificado ? detalle : (nivel === 'modulo' ? detalle.filter(d => !d.esCorrecta) : []);
+        if (revisar.length) {
+          correccionHtml = (calificado ? '<div style="font-weight:700; color:var(--ink); margin:0 0 6px; font-size:13.5px;">📖 Revisa lo que fallaste y por qué</div>' : '') + revisar.map(({ p, esCorrecta, valorElegido }) => `
+            <div style="padding:9px 0; border-bottom:1px solid var(--line); font-size:13px;">
+              <div style="font-weight:700; color:var(--ink); margin-bottom:3px;">${esCorrecta ? '✅' : '❌'} ${EE(p.enunciado)}</div>
+              ${!esCorrecta && calificado ? `<div style="color:#be123c; font-size:12.5px;">Tu respuesta: ${EE(textoOp(p, valorElegido))}</div>` : ''}
+              ${!esCorrecta ? `<div style="color:var(--teal); font-size:12.5px; font-weight:600;">Respuesta correcta: ${EE(p.tipo === 'vf' ? (p.respuestaCorrecta ? 'Verdadero' : 'Falso') : p.opciones[p.respuestaCorrecta])}</div>` : ''}
+              ${!esCorrecta ? `<div style="margin-top:4px; padding:7px 9px; background:#f0fdfa; border-left:3px solid var(--teal); border-radius:4px; font-size:12.5px; color:var(--ink); line-height:1.5;">💡 ${p.explicacion ? EE(p.explicacion) : 'Repasa esta parte en la lección de este módulo para entender por qué esa es la respuesta correcta.'}</div>` : (p.explicacion ? `<div style="font-size:12px; color:var(--ink-soft); margin-top:3px;">💡 ${EE(p.explicacion)}</div>` : '')}
             </div>
           `).join('');
         }
@@ -4804,9 +4812,9 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
             <div style="font-size:42px; margin-bottom:6px;">${!calificado ? '🔎' : (aprobado ? '🎉' : '📌')}</div>
             <h3 style="font-family:'Source Serif 4', serif; margin:0 0 6px; color:var(--ink);">${calificado ? (aprobado ? '¡Aprobado!' : 'No alcanzó el mínimo') : 'Repaso completado'}</h3>
             <p style="font-size:26px; font-weight:700; color:${!calificado ? 'var(--ink)' : (aprobado ? 'var(--teal)' : 'var(--danger)')}; margin:0 0 6px;">${puntaje} / 100</p>
-            ${calificado ? `<p style="font-size:12.5px; color:var(--ink-soft); margin:0 0 18px;">El mínimo para aprobar es 70 de 100.</p>` : '<p style="font-size:12.5px; color:var(--ink-soft); margin:0 0 18px;">Este repaso no lleva nota, revisa tus respuestas abajo.</p>'}
+            ${calificado ? `<p style="font-size:12.5px; color:var(--ink-soft); margin:0 0 18px;">El mínimo para aprobar es 70 de 100.${correccionHtml ? ' Abajo puedes ver en qué te equivocaste.' : ''}</p>` : '<p style="font-size:12.5px; color:var(--ink-soft); margin:0 0 18px;">Este repaso no lleva nota, revisa tus respuestas abajo.</p>'}
           </div>
-          <div style="text-align:left; max-height:260px; overflow-y:auto; margin-bottom:18px;">${correccionHtml}</div>
+          <div style="text-align:left; max-height:340px; overflow-y:auto; margin-bottom:18px;">${correccionHtml}</div>
           <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
             ${calificado && !aprobado ? `<button type="button" class="examen-reintentar-btn" style="padding:10px 18px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink-soft); font-size:13.5px; font-weight:600; cursor:pointer;">Intentar de nuevo</button>` : ''}
             <button type="button" class="examen-continuar-btn" style="padding:10px 18px; border:none; border-radius:8px; background:var(--ink); color:#fff; font-size:13.5px; font-weight:600; cursor:pointer;">Continuar →</button>
@@ -5057,6 +5065,52 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
     return suma / propios.length;
   }
 
+  // Ventana para que el Administrador corrija el tiempo de permanencia de un estudiante en un curso
+  function editarTiempoEstudiante(est, cursoId, alGuardar){
+    const E = escaparHtmlImp;
+    const seg = Math.max(0, Math.round((est.tiempoPorCurso && est.tiempoPorCurso[cursoId]) || 0));
+    const fondo = document.createElement('div');
+    fondo.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,.55); z-index:100000; display:flex; align-items:center; justify-content:center; padding:16px;';
+    fondo.innerHTML = `
+      <div style="background:#fff; border-radius:12px; padding:18px; width:100%; max-width:380px; box-shadow:0 20px 50px rgba(0,0,0,.3);">
+        <h4 style="margin:0 0 4px; color:var(--ink); font-size:15px;">✏️ Editar tiempo en la plataforma</h4>
+        <p style="margin:0 0 12px; font-size:12.5px; color:var(--ink-soft);">${E(est.nombre || '(sin nombre)')}. Escribe el <b>tiempo total</b> que debe quedar registrado en este curso. Reemplaza al actual.</p>
+        <div style="display:flex; gap:10px; align-items:flex-end; margin-bottom:10px;">
+          <label style="flex:1; font-size:12px; color:var(--ink-soft);">Horas<input type="number" min="0" step="1" class="et-h" value="${Math.floor(seg / 3600)}" style="width:100%; padding:8px; border:1px solid var(--line); border-radius:6px; font-size:14px;"></label>
+          <label style="flex:1; font-size:12px; color:var(--ink-soft);">Minutos<input type="number" min="0" max="59" step="1" class="et-m" value="${Math.floor((seg % 3600) / 60)}" style="width:100%; padding:8px; border:1px solid var(--line); border-radius:6px; font-size:14px;"></label>
+        </div>
+        <p class="et-aviso" style="margin:0 0 10px; font-size:12px; color:var(--danger); display:none;"></p>
+        <div style="display:flex; gap:8px; justify-content:flex-end;">
+          <button type="button" class="et-cancelar" style="padding:8px 14px; border:1px solid var(--line); background:#fff; border-radius:8px; cursor:pointer; font-size:13px;">Cancelar</button>
+          <button type="button" class="et-guardar" style="padding:8px 14px; border:none; background:var(--teal); color:#fff; border-radius:8px; cursor:pointer; font-size:13px; font-weight:700;">Guardar tiempo</button>
+        </div>
+      </div>`;
+    document.body.appendChild(fondo);
+    const cerrar = () => fondo.remove();
+    fondo.querySelector('.et-cancelar').addEventListener('click', cerrar);
+    fondo.addEventListener('click', (e) => { if (e.target === fondo) cerrar(); });
+    fondo.querySelector('.et-guardar').addEventListener('click', async () => {
+      const hh = Number(fondo.querySelector('.et-h').value), mm = Number(fondo.querySelector('.et-m').value);
+      const aviso = fondo.querySelector('.et-aviso');
+      if (!isFinite(hh) || !isFinite(mm) || hh < 0 || mm < 0 || mm > 59) { aviso.textContent = 'Escribe horas (0 o más) y minutos entre 0 y 59.'; aviso.style.display = 'block'; return; }
+      const nuevo = Math.round(hh) * 3600 + Math.round(mm) * 60;
+      const btn = fondo.querySelector('.et-guardar'); btn.disabled = true; btn.textContent = 'Guardando…';
+      try {
+        await updateDoc(doc(db, 'usuarios', est.uid), { ['tiempoPorCurso.' + cursoId]: nuevo });
+        if (!est.tiempoPorCurso) est.tiempoPorCurso = {};
+        est.tiempoPorCurso[cursoId] = nuevo;
+        try { delete DASH_CACHE[cursoId]; } catch (err) {}
+        cerrar();
+        if (alGuardar) alGuardar();
+        mostrarAvisoToast('✅ Tiempo actualizado: ' + Math.floor(nuevo / 3600) + ' h ' + String(Math.floor((nuevo % 3600) / 60)).padStart(2, '0') + ' min');
+      } catch (err) {
+        console.error(err);
+        btn.disabled = false; btn.textContent = 'Guardar tiempo';
+        aviso.textContent = 'No se pudo guardar. Revisa tu conexión e intenta de nuevo.'; aviso.style.display = 'block';
+      }
+    });
+  }
+
   async function construirPanelNotas(panel, cursoId){
     panel.innerHTML = '<p style="font-size:12.5px; color:#8493ab; margin:0;">Cargando notas…</p>';
     try {
@@ -5088,7 +5142,7 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
 
       panel.innerHTML = `
         <h5 style="margin:0 0 4px; font-size:13px; color:var(--ink);">📊 Notas de los estudiantes</h5>
-        <p style="font-size:11px; color:#8493ab; margin:0 0 10px;">Fórmula actual: Permanencia ${pesoPermanencia}% · Retroalimentación de Temas ${pesoTemas}% · Exámenes de Módulo ${pesoModulo}% · Examen Final ${pesoFinal}%. La nota es la suma de los puntos de cada parte; con 70 o más de 100 el curso queda aprobado. Lo que el estudiante no presenta vale 0.</p>
+        <p style="font-size:11px; color:#8493ab; margin:0 0 10px;">Fórmula actual: ${frasePesos(curso, ['Permanencia', 'Retroalimentación de Temas', 'Exámenes de Módulo', 'Examen Final']).replace(/ \+ /g, ' · ')}. ${(() => { const s = pesoPermanencia + pesoTemas + pesoModulo + pesoFinal; return s === 100 ? '' : '<b style="color:var(--danger);">⚠️ Los porcentajes suman ' + s + '%, ' + (s < 100 ? 'faltan ' + (100 - s) : 'sobran ' + (s - 100)) + '% para llegar a 100%. Corrígelo en ⚙️ Ponderación de la nota.</b> '; })()}La nota es la suma de los puntos de cada parte; con 70 o más de 100 el curso queda aprobado. Lo que el estudiante no presenta vale 0.</p>
       ` + estudiantes.map(est => {
           const propios = resultados.filter(r => r.uid === est.uid && r.calificado);
           const ordenNivel = { tema: 1, modulo: 2, curso: 3 };
@@ -5141,8 +5195,9 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
                 </div>
               </div>
               <div style="font-size:11px; color:#8493ab; margin-top:6px;">
-                Permanencia: ${Math.round(permanenciaPct)}% (${horasAcumuladas.toFixed(1)} de ${horasMinimas} h) = ${fx(nc.puntos.perm)} pts · Temas: ${Math.round(temasPct)}% = ${fx(nc.puntos.temas)} pts · Módulos: ${Math.round(moduloPct)}% = ${fx(nc.puntos.modulo)} pts · Final: ${Math.round(finalPct)}% = ${fx(nc.puntos.final)} pts
+                ${[pesoPermanencia > 0 ? `Permanencia: ${Math.round(permanenciaPct)}% (${horasAcumuladas.toFixed(1)} de ${horasMinimas} h) = ${fx(nc.puntos.perm)} pts` : '', pesoTemas > 0 ? `Temas: ${Math.round(temasPct)}% = ${fx(nc.puntos.temas)} pts` : '', pesoModulo > 0 ? `Módulos: ${Math.round(moduloPct)}% = ${fx(nc.puntos.modulo)} pts` : '', pesoFinal > 0 ? `Final: ${Math.round(finalPct)}% = ${fx(nc.puntos.final)} pts` : ''].filter(Boolean).join(' · ')}
               </div>
+              <div style="margin-top:4px;"><button type="button" class="editar-tiempo-btn" data-uid="${est.uid}" style="background:#fff; color:var(--ink); border:1px solid var(--line); border-radius:999px; padding:4px 10px; cursor:pointer; font-size:11px; font-weight:600;" title="Cambiar el tiempo que lleva este estudiante en la plataforma">✏️ Editar tiempo en la plataforma (${horasAcumuladas.toFixed(1)} h)</button></div>
               <div style="margin-top:6px;">${filasHtml}</div>
             </div>
           `;
@@ -5152,6 +5207,12 @@ Nos alegra profundamente contar contigo en esta nueva etapa de aprendizaje. Este
         btn.addEventListener('click', () => {
           const est = estudiantes.find(x => x.uid === btn.dataset.uid);
           if (est) imprimirInformesFinales([{ curso: cursoConId, est, resultados }]);
+        });
+      });
+      panel.querySelectorAll('.editar-tiempo-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const est = estudiantes.find(x => x.uid === btn.dataset.uid);
+          if (est) editarTiempoEstudiante(est, cursoId, () => construirPanelNotas(panel, cursoId));
         });
       });
       const todosBtn = document.createElement('button');
@@ -5377,27 +5438,34 @@ RESPUESTA: C
     const enunciadoLineas = [];
     const opciones = [];
     let respuestaTxt = null;
+    const explLineas = [];
+    let enExpl = false;
     for (const l of lineas) {
       const mr = l.match(/^respuesta(?:\s+correcta)?\s*[:：]\s*(.+)$/i);
-      if (mr) { respuestaTxt = mr[1].trim(); continue; }
+      if (mr) { respuestaTxt = mr[1].trim(); enExpl = false; continue; }
+      const me = l.match(/^(?:explicaci[oó]n|justificaci[oó]n|retroalimentaci[oó]n|por\s*qu[eé]|porqu[eé])\s*[:：]\s*(.+)$/i);
+      if (me) { explLineas.push(me[1].trim()); enExpl = true; continue; }
       const mo = l.match(/^([A-Da-d])\s*[\)\.\-]\s*(.+)$/);
-      if (mo) { opciones[mo[1].toUpperCase().charCodeAt(0) - 65] = mo[2].trim(); continue; }
+      if (mo && !enExpl) { opciones[mo[1].toUpperCase().charCodeAt(0) - 65] = mo[2].trim(); continue; }
+      if (enExpl) { explLineas.push(l); continue; }
       if (!opciones.some(Boolean) && respuestaTxt === null) enunciadoLineas.push(l);
     }
+    const explicacion = explLineas.join(' ').trim();
+    const conExpl = (o) => explicacion ? { ...o, explicacion } : o;
     const enunciado = enunciadoLineas.join(' ').trim();
     if (!enunciado) return { error: 'no tiene el texto de la pregunta' };
     if (respuestaTxt === null) return { error: 'falta la línea RESPUESTA' };
 
     if (!opciones.some(Boolean)) {
       const v = respuestaTxt.toLowerCase().replace(/[.\s]/g, '');
-      if (['verdadero', 'v', 'true', 'cierto'].includes(v)) return { pregunta: { tipo: 'vf', enunciado, respuestaCorrecta: true } };
-      if (['falso', 'f', 'false'].includes(v)) return { pregunta: { tipo: 'vf', enunciado, respuestaCorrecta: false } };
+      if (['verdadero', 'v', 'true', 'cierto'].includes(v)) return { pregunta: conExpl({ tipo: 'vf', enunciado, respuestaCorrecta: true }) };
+      if (['falso', 'f', 'false'].includes(v)) return { pregunta: conExpl({ tipo: 'vf', enunciado, respuestaCorrecta: false }) };
       return { error: 'sin opciones A) B) C) D), la RESPUESTA debe ser Verdadero o Falso' };
     }
     if (opciones.length < 2 || opciones.length > 4 || Array.from(opciones).some(o => !o)) return { error: 'necesita entre 2 y 4 opciones seguidas: A) B) C) D)' };
     const idx = 'ABCD'.indexOf(respuestaTxt.charAt(0).toUpperCase());
     if (idx < 0 || idx >= opciones.length) return { error: 'la RESPUESTA debe ser una de las letras de las opciones (' + 'ABCD'.slice(0, opciones.length).split('').join(', ') + ')' };
-    return { pregunta: { tipo: 'multiple', enunciado, opciones, respuestaCorrecta: idx } };
+    return { pregunta: conExpl({ tipo: 'multiple', enunciado, opciones, respuestaCorrecta: idx }) };
   }
 
   function analizarPreguntas(texto){
@@ -6590,6 +6658,7 @@ RESPUESTA: A
 Todo lo que escribas antes del primer "MÓDULO 1:" se ignora (como estas notas).
 Escribe el nombre del módulo igual que en tu curso (o respeta el mismo orden: Módulo 1, Módulo 2...). Debajo van las preguntas de su examen.
 Estas preguntas pasan solas al banco del examen final, así que conviene escribir entre 10 y 20 por módulo.
+Opcional: después de RESPUESTA puedes agregar una línea EXPLICACIÓN: con el porqué de la respuesta correcta. Si el estudiante falla la pregunta, la plataforma se la muestra junto con la respuesta correcta.
 Si subes esta plantilla tal cual, se cargarán preguntas de ejemplo.
 
 MÓDULO 1: Fundamentos de la seguridad vial
@@ -6607,6 +6676,7 @@ B) Tocar la bocina y avanzar con precaución
 C) Detener el vehículo por completo, observar y avanzar cuando esté libre
 D) Cambiar de carril para no detenerse
 RESPUESTA: C
+EXPLICACIÓN: La señal de pare obliga a detenerse por completo, aunque no venga nadie, y solo avanzar cuando la vía esté libre.
 
 PREGUNTA: Las señales de tránsito solo obligan cuando hay un agente de tránsito presente.
 RESPUESTA: Falso
@@ -7372,8 +7442,8 @@ CONTENIDO DEL CURSO (aquí empieza):
       };
 
       panel.innerHTML = `
-        <h5 style="margin:0 0 6px; font-size:13px; color:var(--ink);">⚙️ Fórmula de aprobación del curso</h5>
-        <p style="font-size:11.5px; color:#8493ab; margin:0 0 10px;">Pon el porcentaje de cada parte (usa 0 para eliminar un ítem). Lo ideal es que sumen 100. Como ahora las preguntas de Tema son solo de retroalimentación (no llevan nota), probablemente quieras poner "Exámenes de los Temas" en 0%.</p>
+        <h5 style="margin:0 0 6px; font-size:13px; color:var(--ink);">⚙️ Ponderación de la nota del curso (porcentajes)</h5>
+        <p style="font-size:12.5px; color:var(--ink-soft); margin:0 0 10px; line-height:1.5;">Aquí escribes, <b>a mano</b>, cuánto vale cada parte de la nota final. <b>Los cuatro porcentajes deben sumar exactamente 100%.</b> Si pones <b>0</b> en una parte, esa parte deja de contar y ya no aparece en los informes.</p>
         <form class="formula-form" style="display:flex; flex-direction:column; gap:8px;">
           <label style="font-size:12px; color:var(--ink-soft);">Permanencia en la plataforma (%)
             <input type="number" class="formula-permanencia" min="0" max="100" value="${valores.permanencia}" style="width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:6px; font-size:12.5px; margin-top:3px;">
@@ -7387,7 +7457,7 @@ CONTENIDO DEL CURSO (aquí empieza):
           <label style="font-size:12px; color:var(--ink-soft);">Examen Final (%)
             <input type="number" class="formula-final" min="0" max="100" value="${valores.final}" style="width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:6px; font-size:12.5px; margin-top:3px;">
           </label>
-          <div class="formula-suma-aviso" style="font-size:11.5px; color:var(--danger); display:none;">Ojo: estos porcentajes no suman 100. Puedes guardarlos igual, pero revisa que sea lo que quieres.</div>
+          <div class="formula-suma-aviso" style="font-size:13px; font-weight:700; padding:8px 10px; border-radius:8px;"></div>
           <label style="font-size:12px; color:var(--ink-soft); padding-top:4px; border-top:1px solid var(--line);">Cantidad máxima de preguntas del Examen Final
             <input type="number" class="formula-max-preguntas-final" min="1" max="200" value="${valores.maxPreguntasFinal}" style="width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:6px; font-size:12.5px; margin-top:3px;">
           </label>
@@ -7398,6 +7468,17 @@ CONTENIDO DEL CURSO (aquí empieza):
       `;
 
       const form = panel.querySelector('.formula-form');
+      const avisoSuma = panel.querySelector('.formula-suma-aviso');
+      function revisarSuma(){
+        const v = ['.formula-permanencia', '.formula-temas', '.formula-modulo', '.formula-final'].map(s => parseInt(panel.querySelector(s).value, 10) || 0);
+        const suma = v.reduce((a, b) => a + b, 0);
+        if (suma === 100) { avisoSuma.style.cssText += ';background:#ecfdf5;color:#047857;'; avisoSuma.textContent = '✓ Suma 100%. Todo en orden.'; }
+        else if (suma < 100) { avisoSuma.style.cssText += ';background:#fff7ed;color:#c2410c;'; avisoSuma.textContent = '⚠️ Suma ' + suma + '%. Faltan ' + (100 - suma) + '% para llegar a 100%.'; }
+        else { avisoSuma.style.cssText += ';background:#fff1f2;color:#be123c;'; avisoSuma.textContent = '⚠️ Suma ' + suma + '%. Sobran ' + (suma - 100) + '% para quedar en 100%.'; }
+        return suma;
+      }
+      form.querySelectorAll('input[type="number"]').forEach(i => i.addEventListener('input', revisarSuma));
+      revisarSuma();
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const permanencia = parseInt(panel.querySelector('.formula-permanencia').value, 10) || 0;
@@ -7405,8 +7486,11 @@ CONTENIDO DEL CURSO (aquí empieza):
         const modulo = parseInt(panel.querySelector('.formula-modulo').value, 10) || 0;
         const final = parseInt(panel.querySelector('.formula-final').value, 10) || 0;
         const maxPreguntasFinal = parseInt(panel.querySelector('.formula-max-preguntas-final').value, 10) || 20;
-        const aviso = panel.querySelector('.formula-suma-aviso');
-        aviso.style.display = (permanencia + temas + modulo + final !== 100) ? 'block' : 'none';
+        const sumaTotal = permanencia + temas + modulo + final;
+        if (sumaTotal !== 100) {
+          const detalleSuma = sumaTotal < 100 ? 'faltan ' + (100 - sumaTotal) + '% para llegar a 100%' : 'sobran ' + (sumaTotal - 100) + '%';
+          if (!confirm('Los porcentajes suman ' + sumaTotal + '% (' + detalleSuma + ').\n\nSi guardas así, el sistema los ajustará proporcionalmente a 100. ¿Guardar de todos modos?\n\nPulsa Cancelar para corregirlos.')) return;
+        }
 
         const btn = form.querySelector('button[type="submit"]');
         btn.disabled = true;
@@ -7922,10 +8006,10 @@ CONTENIDO DEL CURSO (aquí empieza):
       const nt = m.nota;
       let h = '<h6>🎓 Evaluación total del curso: <span style="color:' + (nt.aprobado ? 'var(--teal)' : 'var(--danger)') + ';">' + nt.nota + '/100 · ' + nt.resultado + '</span></h6>' +
         '<table class="seg-tabla"><tr><th>Componente</th><th>Peso</th><th>Resultado</th></tr>' +
-        '<tr><td>Permanencia (' + (m.horas).toFixed(1) + ' de ' + (curso.horasMinimas || 0) + ' h)</td><td>' + nt.pesos.pp + '%</td><td>' + Math.round(nt.permanenciaPct) + '%</td></tr>' +
-        '<tr><td>Exámenes de los temas</td><td>' + nt.pesos.pt + '%</td><td>' + Math.round(nt.temasPct) + '%</td></tr>' +
-        '<tr><td>Exámenes de módulo</td><td>' + nt.pesos.pm + '%</td><td>' + Math.round(nt.moduloPct) + '%</td></tr>' +
-        '<tr><td>Examen final del curso</td><td>' + nt.pesos.pf + '%</td><td>' + Math.round(nt.finalPct) + '%</td></tr></table>';
+        (nt.pesos.pp > 0 ? '<tr><td>Permanencia (' + (m.horas).toFixed(1) + ' de ' + (curso.horasMinimas || 0) + ' h)</td><td>' + nt.pesos.pp + '%</td><td>' + Math.round(nt.permanenciaPct) + '%</td></tr>' : '') +
+        (nt.pesos.pt > 0 ? '<tr><td>Exámenes de los temas</td><td>' + nt.pesos.pt + '%</td><td>' + Math.round(nt.temasPct) + '%</td></tr>' : '') +
+        (nt.pesos.pm > 0 ? '<tr><td>Exámenes de módulo</td><td>' + nt.pesos.pm + '%</td><td>' + Math.round(nt.moduloPct) + '%</td></tr>' : '') +
+        (nt.pesos.pf > 0 ? '<tr><td>Examen final del curso</td><td>' + nt.pesos.pf + '%</td><td>' + Math.round(nt.finalPct) + '%</td></tr>' : '') + '</table>';
       h += '<h6>📚 Lo que ha visto</h6>';
       if (m.modulos.length === 0) h += '<p style="color:#8493ab; margin:0;">Este curso todavía no tiene lecciones.</p>';
       h += m.modulos.map(mo => {
@@ -7954,7 +8038,7 @@ CONTENIDO DEL CURSO (aquí empieza):
         const falladas = (r.detalle || []).filter(d => d && d.esCorrecta === false);
         return '<tr><td>' + E(r.titulo || '') + '<div style="color:#8493ab; font-size:11px;">' + (SEG_NIVEL[r.nivel] || '') + (r.fecha && r.fecha.toMillis ? ' · ' + segFecha(r.fecha.toMillis()) : '') + '</div>' +
           (falladas.length ? '<details><summary style="cursor:pointer; color:var(--danger); font-size:11.5px;">Ver ' + falladas.length + ' pregunta' + (falladas.length === 1 ? '' : 's') + ' fallada' + (falladas.length === 1 ? '' : 's') + '</summary>' + falladas.map(d => '<div style="font-size:11.5px; margin:3px 0;">• ' + E(d.enunciado || '') + '<br><span style="color:#b3261e;">Respondió: ' + E(d.respuestaElegidaTexto || '-') + '</span> · <span style="color:var(--teal);">Correcta: ' + E(d.respuestaCorrectaTexto || '-') + '</span></div>').join('') + '</details>' : '') +
-          '</td><td style="white-space:nowrap; font-weight:700; color:' + (conNota ? (r.aprobado ? 'var(--teal)' : 'var(--danger)') : 'var(--ink)') + ';">' + r.puntaje + '/100' + (conNota ? '<br>' + (r.aprobado ? '✓ Aprobado' : '✗ No aprobado') : '') + '</td></tr>';
+          '</td><td style="white-space:nowrap; font-weight:700; color:' + (conNota ? (r.aprobado ? 'var(--teal)' : 'var(--danger)') : 'var(--ink)') + ';">' + r.puntaje + '/100' + (conNota ? '<br>' + (r.aprobado ? '✓ Aprobado' : '✗ No aprobado') + '<br><button type="button" class="seg-btn" data-act="examen-imprimir" data-uid="' + E(est.uid) + '" data-ri="' + S.resultados.indexOf(r) + '" style="margin-top:4px;" title="Imprimir este examen en una hoja carta, con firmas">🖨️ Imprimir examen</button>' : '') + '</td></tr>';
       };
       h += '<h6>📝 Evaluaciones con nota</h6>' + (m.calificados.length === 0 ? '<p style="color:#8493ab; margin:0;">Todavía no ha presentado evaluaciones.</p>' : '<table class="seg-tabla">' + m.calificados.map(r => filaResultado(r, true)).join('') + '</table>');
       h += '<h6>🔎 Pruebas de retroalimentación (sin nota)</h6>' + (m.retro.length === 0 ? '<p style="color:#8493ab; margin:0;">Todavía no ha hecho pruebas de retroalimentación.</p>' : '<table class="seg-tabla">' + m.retro.map(r => filaResultado(r, false)).join('') + '</table>');
@@ -7973,7 +8057,7 @@ CONTENIDO DEL CURSO (aquí empieza):
       if (datos.length === 0) return '<p class="est-ayuda">Todavía no hay estudiantes matriculados en este curso.</p>';
       const nSel = S.seleccion.size;
       const pp = curso.pesoPermanencia ?? 20, pt = curso.pesoTemas ?? 20, pm = curso.pesoModulo ?? 30, pf = curso.pesoFinal ?? 30;
-      let h = '<p class="est-ayuda">Evaluación total de cada estudiante. Marca los que quieras incluir y pulsa <b>Imprimir informe</b>. Nota del curso = permanencia ' + pp + '% + retroalimentación de temas ' + pt + '% + exámenes de módulo ' + pm + '% + examen final ' + pf + '%. Con 70 o más puntos de 100 el curso está aprobado.</p>';
+      let h = '<p class="est-ayuda">Evaluación total de cada estudiante. Marca los que quieras incluir y pulsa <b>Imprimir informe</b>. Nota del curso = ' + frasePesos(curso, ['permanencia', 'retroalimentación de temas', 'exámenes de módulo', 'examen final']) + '. Con 70 o más puntos de 100 el curso está aprobado.</p>';
       h += '<div class="seg-acciones"><span style="font-size:12px; font-weight:700; color:var(--ink);">' + nSel + ' seleccionado' + (nSel === 1 ? '' : 's') + '</span>' +
         '<button type="button" class="seg-btn" data-act="todos-sel">☑️ Todos</button><button type="button" class="seg-btn" data-act="ninguno-sel">Ninguno</button>' +
         '<button type="button" class="seg-btn prim" data-act="informe-sel"' + (nSel ? '' : ' disabled style="opacity:.5;"') + '>🖨️ Imprimir informe de los seleccionados</button>' +
@@ -7981,12 +8065,12 @@ CONTENIDO DEL CURSO (aquí empieza):
         '<button type="button" class="seg-btn prim" data-act="final-sel"' + (nSel ? '' : ' disabled style="opacity:.5;"') + '>📄 Calificación final de los seleccionados</button>' +
         '<button type="button" class="seg-btn" data-act="final-todos">📄 Calificación final de todos</button>' +
         '<button type="button" class="seg-btn" data-act="csv-todos">⬇️ Excel</button></div>';
-      h += '<div style="overflow-x:auto;"><table class="seg-tabla seg-tabla-eval"><tr><th></th><th>Estudiante</th><th>Permanencia</th><th>Temas</th><th>Módulo</th><th>Final</th><th>Nota total</th><th>Resultado</th><th>Informe</th></tr>' +
+      h += '<div style="overflow-x:auto;"><table class="seg-tabla seg-tabla-eval"><tr><th></th><th>Estudiante</th>' + (pesosCurso(curso).pp > 0 ? '<th>Permanencia</th>' : '') + (pesosCurso(curso).pt > 0 ? '<th>Temas</th>' : '') + (pesosCurso(curso).pm > 0 ? '<th>Módulo</th>' : '') + (pesosCurso(curso).pf > 0 ? '<th>Final</th>' : '') + '<th>Nota total</th><th>Resultado</th><th>Informe</th></tr>' +
         datos.slice().sort((a, b) => String(a.est.nombre || '').localeCompare(String(b.est.nombre || ''))).map(({ est, m }) => {
           const nt = m.nota;
           return '<tr><td><input type="checkbox" data-act="sel" data-uid="' + est.uid + '"' + (S.seleccion.has(est.uid) ? ' checked' : '') + ' style="width:auto;"></td>' +
             '<td><b>' + E(est.nombre || '') + '</b><div style="font-size:10.5px; color:#8493ab;">' + E(est.numeroDocumento || '-') + '</div></td>' +
-            '<td>' + Math.round(nt.permanenciaPct) + '%</td><td>' + Math.round(nt.temasPct) + '%</td><td>' + Math.round(nt.moduloPct) + '%</td><td>' + Math.round(nt.finalPct) + '%</td>' +
+            (pesosCurso(curso).pp > 0 ? '<td>' + Math.round(nt.permanenciaPct) + '%</td>' : '') + (pesosCurso(curso).pt > 0 ? '<td>' + Math.round(nt.temasPct) + '%</td>' : '') + (pesosCurso(curso).pm > 0 ? '<td>' + Math.round(nt.moduloPct) + '%</td>' : '') + (pesosCurso(curso).pf > 0 ? '<td>' + Math.round(nt.finalPct) + '%</td>' : '') +
             '<td><b style="font-size:14px;">' + fx(nt.nota) + '</b>/100</td>' +
             '<td><span class="seg-chip ' + (nt.aprobado ? 'ok' : (nt.finalPresentado ? 'mal' : '')) + '">' + nt.resultado + '</span></td>' +
             '<td><button type="button" class="seg-btn" data-act="final-uno" data-uid="' + est.uid + '">📄 Informe final</button></td></tr>';
@@ -8146,7 +8230,7 @@ CONTENIDO DEL CURSO (aquí empieza):
           cuerpo += '<section>' + encabezadoHtml() + '<h1>Reporte de seguimiento del grupo</h1><p class="sub">' + E(curso.nombre || '') + lineaInicio() + ' · Emitido: ' + fechaHoy() + ' · ' + filas.length + ' estudiantes</p>' +
             '<table><tr><th>Estudiante</th><th>Documento</th><th>Avance</th><th>Horas</th><th>Entradas</th><th>Última actividad</th><th>Nota</th><th>Resultado</th></tr>' +
             filas.map(({ est, m }) => '<tr><td>' + E(est.nombre || '') + '</td><td>' + E(est.numeroDocumento || '-') + '</td><td>' + m.pct + '%</td><td>' + m.horas.toFixed(1) + '</td><td>' + (m.entradas || '-') + '</td><td>' + (m.ultimaTs ? segFecha(m.ultimaTs) : 'Sin registro') + '</td><td><b>' + m.nota.nota + '</b></td><td>' + m.nota.resultado + '</td></tr>').join('') +
-            '</table><p class="nota">Nota del curso = permanencia ' + (curso.pesoPermanencia ?? 20) + '% + exámenes de temas ' + (curso.pesoTemas ?? 20) + '% + módulo ' + (curso.pesoModulo ?? 30) + '% + final ' + (curso.pesoFinal ?? 30) + '%. Mínimo para aprobar: 70/100.</p></section>';
+            '</table><p class="nota">Nota del curso = ' + frasePesos(curso, ['permanencia', 'exámenes de temas', 'módulo', 'final']) + '. Mínimo para aprobar: 70/100.</p></section>';
         }
         filas.forEach(({ est, m, ses, resp }) => {
           cuerpo += '<section>' + encabezadoHtml() + '<h1>Reporte de seguimiento del estudiante</h1><p class="sub">' + E(curso.nombre || '') + lineaInicio() + ' · Emitido: ' + fechaHoy() + '</p>' +
@@ -8175,9 +8259,9 @@ CONTENIDO DEL CURSO (aquí empieza):
         const enCurso = filas.length - aprob - noAprob;
         let cuerpo = '<section>' + encabezadoHtml() + '<h1>Informe general del curso</h1><p class="sub">' + E(curso.nombre || '') + lineaInicio() + ' · Emitido: ' + fechaHoy() + ' · ' + filas.length + ' estudiante' + (filas.length === 1 ? '' : 's') + '</p>' +
           '<div class="kpis"><div><b>' + prom(x => x.m.pct) + '%</b>Avance promedio</div><div><b>' + (filas.reduce((a, x) => a + x.m.horas, 0) / n).toFixed(1) + '</b>Horas promedio</div><div><b>' + prom(x => x.m.nota.nota) + '/100</b>Nota promedio</div><div><b>' + aprob + '</b>Aprobados</div><div><b>' + enCurso + '</b>En curso</div><div><b>' + noAprob + '</b>No aprobados</div></div>' +
-          '<h2>Resumen por estudiante</h2><table><tr><th>Estudiante</th><th>Documento</th><th>Avance</th><th>Horas</th><th>Temas</th><th>Módulo</th><th>Final</th><th>Nota</th><th>Resultado</th></tr>' +
-          filas.map(({ est, m }) => '<tr><td>' + E(est.nombre || '') + '</td><td>' + E(est.numeroDocumento || '-') + '</td><td>' + m.pct + '%</td><td>' + m.horas.toFixed(1) + '</td><td>' + Math.round(m.nota.temasPct) + '%</td><td>' + Math.round(m.nota.moduloPct) + '%</td><td>' + Math.round(m.nota.finalPct) + '%</td><td><b>' + m.nota.nota + '</b></td><td>' + m.nota.resultado + '</td></tr>').join('') + '</table>' +
-          '<p class="nota">Nota del curso = permanencia ' + (curso.pesoPermanencia ?? 20) + '% + exámenes de temas ' + (curso.pesoTemas ?? 20) + '% + módulo ' + (curso.pesoModulo ?? 30) + '% + final ' + (curso.pesoFinal ?? 30) + '%. Mínimo para aprobar: 70/100. "En curso": aún no presenta el examen final.</p>' +
+          '<h2>Resumen por estudiante</h2><table><tr><th>Estudiante</th><th>Documento</th><th>Avance</th><th>Horas</th>' + (pesosCurso(curso).pt > 0 ? '<th>Temas</th>' : '') + (pesosCurso(curso).pm > 0 ? '<th>Módulo</th>' : '') + (pesosCurso(curso).pf > 0 ? '<th>Final</th>' : '') + '<th>Nota</th><th>Resultado</th></tr>' +
+          filas.map(({ est, m }) => '<tr><td>' + E(est.nombre || '') + '</td><td>' + E(est.numeroDocumento || '-') + '</td><td>' + m.pct + '%</td><td>' + m.horas.toFixed(1) + '</td>' + (pesosCurso(curso).pt > 0 ? '<td>' + Math.round(m.nota.temasPct) + '%</td>' : '') + (pesosCurso(curso).pm > 0 ? '<td>' + Math.round(m.nota.moduloPct) + '%</td>' : '') + (pesosCurso(curso).pf > 0 ? '<td>' + Math.round(m.nota.finalPct) + '%</td>' : '') + '<td><b>' + m.nota.nota + '</b></td><td>' + m.nota.resultado + '</td></tr>').join('') + '</table>' +
+          '<p class="nota">Nota del curso = ' + frasePesos(curso, ['permanencia', 'exámenes de temas', 'módulo', 'final']) + '. Mínimo para aprobar: 70/100. "En curso": aún no presenta el examen final.</p>' +
           (conDetalle ? '' : '<div class="firma"><div>Firma del profesor</div></div>') + '</section>';
         if (conDetalle) {
           filas.forEach(({ est, m }) => {
@@ -8199,9 +8283,9 @@ CONTENIDO DEL CURSO (aquí empieza):
         filas.sort((a, b) => String(a.est.nombre || '').localeCompare(String(b.est.nombre || '')));
         const pp = curso.pesoPermanencia ?? 20, pt = curso.pesoTemas ?? 20, pm = curso.pesoModulo ?? 30, pf = curso.pesoFinal ?? 30;
         let cuerpo = '<section>' + encabezadoHtml() + '<h1>Informe de evaluación del curso</h1><p class="sub">' + E(curso.nombre || '') + lineaInicio() + ' · Emitido: ' + fechaHoy() + '</p>' +
-          '<table><tr><th>Estudiante</th><th>Documento</th><th>Permanencia (' + pp + '%)</th><th>Temas (' + pt + '%)</th><th>Módulo (' + pm + '%)</th><th>Final (' + pf + '%)</th><th>Nota total</th><th>Resultado</th></tr>' +
-          filas.map(({ est, m }) => '<tr><td>' + E(est.nombre || '') + '</td><td>' + E(est.numeroDocumento || '-') + '</td><td>' + Math.round(m.nota.permanenciaPct) + '%</td><td>' + Math.round(m.nota.temasPct) + '%</td><td>' + Math.round(m.nota.moduloPct) + '%</td><td>' + Math.round(m.nota.finalPct) + '%</td><td><b>' + m.nota.nota + '/100</b></td><td>' + m.nota.resultado + '</td></tr>').join('') + '</table>' +
-          '<p class="nota">Nota del curso = permanencia ' + pp + '% + exámenes de temas ' + pt + '% + exámenes de módulo ' + pm + '% + examen final ' + pf + '%. Mínimo para aprobar: 70/100. "En curso" significa que el estudiante todavía no presenta el examen final.</p>' +
+          '<table><tr><th>Estudiante</th><th>Documento</th>' + (pp > 0 ? '<th>Permanencia (' + pp + '%)</th>' : '') + (pt > 0 ? '<th>Temas (' + pt + '%)</th>' : '') + (pm > 0 ? '<th>Módulo (' + pm + '%)</th>' : '') + (pf > 0 ? '<th>Final (' + pf + '%)</th>' : '') + '<th>Nota total</th><th>Resultado</th></tr>' +
+          filas.map(({ est, m }) => '<tr><td>' + E(est.nombre || '') + '</td><td>' + E(est.numeroDocumento || '-') + '</td>' + (pp > 0 ? '<td>' + Math.round(m.nota.permanenciaPct) + '%</td>' : '') + (pt > 0 ? '<td>' + Math.round(m.nota.temasPct) + '%</td>' : '') + (pm > 0 ? '<td>' + Math.round(m.nota.moduloPct) + '%</td>' : '') + (pf > 0 ? '<td>' + Math.round(m.nota.finalPct) + '%</td>' : '') + '<td><b>' + m.nota.nota + '/100</b></td><td>' + m.nota.resultado + '</td></tr>').join('') + '</table>' +
+          '<p class="nota">Nota del curso = ' + frasePesos(curso, ['permanencia', 'exámenes de temas', 'exámenes de módulo', 'examen final']) + '. Mínimo para aprobar: 70/100. "En curso" significa que el estudiante todavía no presenta el examen final.</p>' +
           '<h2>Detalle de evaluaciones</h2>' +
           filas.map(({ est, m }) => '<p style="margin:10px 0 3px;"><b>' + E(est.nombre || '') + '</b> · ' + m.nota.nota + '/100 · ' + m.nota.resultado + '</p>' +
             (m.calificados.length ? '<table><tr><th>Evaluación</th><th>Tipo</th><th>Puntaje</th><th>Resultado</th></tr>' + m.calificados.map(r => '<tr><td>' + E(r.titulo || '') + '</td><td>' + (SEG_NIVEL[r.nivel] || '') + '</td><td>' + r.puntaje + '/100</td><td>' + (r.aprobado ? 'Aprobado' : 'No aprobado') + '</td></tr>').join('') + '</table>' : '<p class="nota">Sin evaluaciones presentadas.</p>')).join('') +
@@ -8278,6 +8362,18 @@ CONTENIDO DEL CURSO (aquí empieza):
         b.disabled = false;
         render();
         const encab = document.querySelector('.prof-curso-cab-fechas'); if (encab) encab.textContent = textoFechasCab(curso);
+      }
+      else if (act === 'examen-imprimir') {
+        const r = S.resultados[Number(b.dataset.ri)];
+        const est = S.estudiantes.find(x => x.uid === uid);
+        if (r && est) imprimirResultadoExamen({
+          nombreEstudiante: est.nombre || '(sin nombre)',
+          tipoDocumentoLabel: est.tipoDocumento === 'pasaporte' ? 'Pasaporte' : 'Cédula',
+          numeroDocumento: est.numeroDocumento || '',
+          cursoNombre: curso.nombre || '', cursoId: curso.id,
+          tituloExamen: r.titulo, puntaje: r.puntaje, aprobado: r.aprobado,
+          detalle: r.detalle || [], profesorNombre: curso.profesorNombre || ''
+        });
       }
       else if (act === 'reporte-uno') abrirReporte([uid]);
       else if (act === 'reporte-sel') abrirReporte(Array.from(S.seleccion));
@@ -8719,6 +8815,15 @@ CONTENIDO DEL CURSO (aquí empieza):
     return ESPERADOS[cursoId];
   }
 
+  function pesosCurso(curso){
+    return { pp: Number(curso.pesoPermanencia ?? 20) || 0, pt: Number(curso.pesoTemas ?? 20) || 0, pm: Number(curso.pesoModulo ?? 30) || 0, pf: Number(curso.pesoFinal ?? 30) || 0 };
+  }
+  // Frase con las partes de la nota; las que valen 0% no aparecen
+  function frasePesos(curso, etiquetas){
+    const w = pesosCurso(curso);
+    return [[w.pp, etiquetas[0]], [w.pt, etiquetas[1]], [w.pm, etiquetas[2]], [w.pf, etiquetas[3]]]
+      .filter(x => x[0] > 0).map(x => x[1] + ' ' + fx(x[0]) + '%').join(' + ');
+  }
   function calcularNotaCurso(curso, resEst, segundos, esp){
     const pp = Number(curso.pesoPermanencia ?? 20) || 0, pt = Number(curso.pesoTemas ?? 20) || 0, pm = Number(curso.pesoModulo ?? 30) || 0, pf = Number(curso.pesoFinal ?? 30) || 0;
     const sumaPesos = pp + pt + pm + pf;
@@ -8820,7 +8925,6 @@ CONTENIDO DEL CURSO (aquí empieza):
         '<p class="exp">Puntos de cada parte = lo logrado (%) × valor de la parte. La nota final es la suma; se aprueba con 70 o más.' + (n.sumaPesos !== 100 ? ' Los porcentajes del curso suman ' + fx(n.sumaPesos) + '%, por eso se ajustaron a base 100.' : '') + '</p>' +
         '<table class="cal"><tr><th>Parte evaluada</th><th>Justificación</th><th>Logrado</th><th>Puntos</th></tr>' + tabla +
         '<tr class="tot"><td colspan="3">SUMA TOTAL DE PUNTOS (mínimo: 70)</td><td class="num"><b>' + fx(n.nota) + '</b><br><span>de 100</span></td></tr></table>' +
-        (sinPeso.length ? '<p class="peq">No se evalúan en este curso (valen 0%): ' + sinPeso.join(', ') + '.</p>' : '') +
         '<h2>Conclusión</h2><p class="dic">' + dictamen + (pendientes.length && !n.aprobado ? ' Pendiente: ' + pendientes.join(', ') + '.' : '') + '</p>' +
         '</div><div class="firmas"><div><div class="linea"></div><b>' + E(est.nombre || '') + '</b><br>Firma del estudiante · ' + doc_ + ' ' + E(est.numeroDocumento || '') + '</div><div><div class="linea"></div><b>' + E(curso.profesorNombre || '') + '</b><br>Firma del profesor(a)</div></div>' +
         '<div class="pie">Emitido el ' + new Date().toLocaleDateString('es-PA', { day: 'numeric', month: 'long', year: 'numeric' }) + ' · Aula Virtual IMASEVI</div></section>');
